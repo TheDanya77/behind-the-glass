@@ -28,6 +28,8 @@ To test without installing: `./gradlew runClient`.
 | **The Ripper** | Next to a tree, like all of them. | Goes straight at you: digs through any block except bedrock, climbs walls, drops from the ceiling. | Walls only slow it down, obsidian the most. Do not hide, run: you sprint a little faster. |
 | **The Mauler** | Next to a tree, over three blocks tall, with glowing red eyes. | Comes running on all fours and stands up on two legs 30 blocks away. More than twice as fast as you. Jumps up to 34 blocks. Digs holes three blocks wide, climbs walls and ceilings. | You cannot outrun it. It crouches before a jump: step aside. It turns around at once, so do not stop moving. |
 
+All of them swim and dive, and none of them drowns. Water does not stop them, and a boat does not either.
+
 ## Phases
 
 The phase goes up every 2 nights (`nightsPerPhase` in the config).

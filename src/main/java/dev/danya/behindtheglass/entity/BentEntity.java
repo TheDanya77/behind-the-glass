@@ -35,7 +35,7 @@ public class BentEntity extends HauntEntity {
 
     public static AttributeSupplier.Builder createAttributes() {
         return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 40).add(Attributes.MOVEMENT_SPEED, 0.376)
-                .add(Attributes.ATTACK_DAMAGE, 6).add(Attributes.FOLLOW_RANGE, 64).add(Attributes.STEP_HEIGHT, 1.1);
+                .add(Attributes.ATTACK_DAMAGE, 6).add(Attributes.FOLLOW_RANGE, 64).add(Attributes.WATER_MOVEMENT_EFFICIENCY, 1).add(Attributes.STEP_HEIGHT, 1.1);
     }
 
     @Override
@@ -63,7 +63,7 @@ public class BentEntity extends HauntEntity {
                     }
                 }
                 super.tickHunt();
-                if (this.tickCount % STEP_TICKS == 0 && this.getDeltaMovement().horizontalDistanceSqr() > 0.004) {
+                if (this.tickCount % STEP_TICKS == 0 && !this.isAfloat() && this.getDeltaMovement().horizontalDistanceSqr() > 0.004) {
                     this.playSound(ModRegistry.BENT_STEP.get(), 1.8F, 0.88F + this.random.nextFloat() * 0.2F);
                 }
             }
@@ -159,6 +159,11 @@ public class BentEntity extends HauntEntity {
     @Override
     protected float huntSpeed() {
         return 1.1F;
+    }
+
+    @Override
+    protected double swimSpeed() {
+        return 0.3;
     }
 
     @Override

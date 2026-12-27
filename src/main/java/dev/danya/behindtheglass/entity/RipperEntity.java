@@ -81,7 +81,7 @@ public class RipperEntity extends HauntEntity {
 
     public static AttributeSupplier.Builder createAttributes() {
         return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 50).add(Attributes.MOVEMENT_SPEED, 0.345)
-                .add(Attributes.ATTACK_DAMAGE, 7).add(Attributes.FOLLOW_RANGE, 64).add(Attributes.STEP_HEIGHT, 1.1).add(Attributes.KNOCKBACK_RESISTANCE, 0.5);
+                .add(Attributes.ATTACK_DAMAGE, 7).add(Attributes.FOLLOW_RANGE, 64).add(Attributes.WATER_MOVEMENT_EFFICIENCY, 1).add(Attributes.STEP_HEIGHT, 1.1).add(Attributes.KNOCKBACK_RESISTANCE, 0.5);
     }
 
     @Override
@@ -165,12 +165,21 @@ public class RipperEntity extends HauntEntity {
         if (this.directTicks > 0) this.directTicks--;
         if (this.findTarget() == null) this.stopDigging();
         super.tickHunt();
-        if (this.getAction() == Action.HUNT && this.tickCount % this.stepTicks() == 0 && this.position().distanceToSqr(this.lastPos) > 0.09) {
+        if (this.getAction() == Action.HUNT && this.tickCount % this.stepTicks() == 0 && !this.isAfloat() && this.position().distanceToSqr(this.lastPos) > 0.09) {
             boolean floor = this.getSurface() == Direction.DOWN;
             this.playMovingSound(floor);
         }
         if (this.tickCount % this.stepTicks() == 0) this.lastPos = this.position();
         if (this.tickCount % 110 == 0) this.playSound(this.callSound(), this.callVolume(), 0.9F + this.random.nextFloat() * 0.2F);
+    }
+
+    @Override
+    protected boolean swimTo(ServerPlayer target) {
+        // In the middle of a wall or a tunnel, water does not matter.
+        if (!this.digging.isEmpty() || this.getSurface() != Direction.DOWN || !super.swimTo(target)) return false;
+        this.walking = false;
+        this.stillTicks = 0;
+        return true;
     }
 
     protected int stepTicks() {
@@ -253,7 +262,7 @@ public class RipperEntity extends HauntEntity {
             }
         }
         if (this.walking) {
-            if (sees && this.getNavigation().isDone() && distance < 6) {
+            if (sees && this.getNavigation().isDone() && (distance < 6 || isInWater(target))) {
                 this.getMoveControl().setWantedPosition(target.getX(), target.getY(), target.getZ(), this.huntSpeed());
             }
             this.clearWay(target);
@@ -543,6 +552,11 @@ public class RipperEntity extends HauntEntity {
     @Override
     protected float huntSpeed() {
         return 1.0F;
+    }
+
+    @Override
+    protected double swimSpeed() {
+        return 0.27;
     }
 
     @Override

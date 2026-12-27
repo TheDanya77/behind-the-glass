@@ -43,7 +43,7 @@ public class MaulerModel extends HauntModel<MaulerEntity> {
         float scare = blend(entity, partial, Action.SCARE);
         float crouch = blend(entity, partial, Action.WINDUP, Action.STUNNED);
         float leap = blend(entity, partial, Action.CHARGE);
-        float four = Math.max(Math.max(1 - entity.upright(partial), entity.hunch(partial)), Math.max(Math.max(wall, ceiling), crouch)) * (1 - scare) * (1 - leap);
+        float four = Math.max(Math.max(Math.max(1 - entity.upright(partial), entity.swim(partial)), entity.hunch(partial)), Math.max(Math.max(wall, ceiling), crouch)) * (1 - scare) * (1 - leap);
         this.pose(swing, amount * (1 - leap) * (1 - scare) * (1 - crouch), age, headYaw, headPitch, four, crouch, leap, blend(entity, partial, Action.DIG), scare,
                 Math.max(0, entity.attackAnim - partial) / 10, wall, ceiling);
     }

@@ -21,6 +21,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.damagesource.DamageSource;
@@ -35,6 +36,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.pathfinder.Path;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.event.EventHooks;
@@ -51,6 +53,12 @@ public abstract class HauntEntity extends Monster {
     private static final int MAX_HUNT_TICKS = 2400;
     /** Where to look for a low ceiling, in blocks in front of the feet. The upper body leans far ahead and needs time to go down. */
     private static final double[] CEILING_CHECKS = {-0.5, 0, 0.8, 1.6};
+
+    /** It swims when the water reaches this part of its height. Below that it wades. */
+    private static final double SWIM_DEPTH = 0.55;
+    /** After this long against an obstacle it tries another way for a while. */
+    private static final int SWIM_BLOCKED_TICKS = 12;
+    private static final int SWIM_DETOUR_TICKS = 40;
 
     @Nullable protected UUID victimId;
     protected int actionTicks;
@@ -76,6 +84,11 @@ public abstract class HauntEntity extends Monster {
     private final float[] blendOld = new float[Action.ALL.length];
     private int clientAction = -1;
     public int attackAnim;
+    private boolean swimming;
+    private int swimBlocked;
+    private int swimDetour;
+    private float swim;
+    private float swimOld;
     private float hunch;
     private float hunchOld;
 
@@ -83,6 +96,9 @@ public abstract class HauntEntity extends Monster {
         super(type, level);
         this.xpReward = 20;
         this.patience = 12 + this.random.nextInt(45);
+        // Water is no reason to walk around.
+        this.setPathfindingMalus(PathType.WATER, 0);
+        this.setPathfindingMalus(PathType.WATER_BORDER, 0);
         if (this.getNavigation() instanceof GroundPathNavigation ground) ground.setCanOpenDoors(true);
     }
 
@@ -95,7 +111,13 @@ public abstract class HauntEntity extends Monster {
 
     @Override
     protected void registerGoals() {
-        this.goalSelector.addGoal(0, new FloatGoal(this));
+        this.goalSelector.addGoal(0, new FloatGoal(this) {
+            // It pushes up to the surface all the time, so nothing could dive.
+            @Override
+            public boolean canUse() {
+                return !HauntEntity.this.swimming && super.canUse();
+            }
+        });
     }
 
     protected abstract float huntSpeed();
@@ -189,6 +211,8 @@ public abstract class HauntEntity extends Monster {
             boolean fast = i == Action.VANISH.ordinal() || i == Action.SCARE.ordinal() || i == Action.CHARGE.ordinal();
             this.blend[i] = Mth.approach(this.blend[i], i == action ? 1 : 0, fast ? 0.34F : 0.12F);
         }
+        this.swimOld = this.swim;
+        this.swim = Mth.approach(this.swim, this.isAfloat() ? 1 : 0, 0.1F);
         this.hunchOld = this.hunch;
         this.hunch = Mth.approach(this.hunch, this.underLowCeiling() ? 1 : 0, 0.12F);
     }
@@ -228,9 +252,21 @@ public abstract class HauntEntity extends Monster {
         return Mth.lerp(partialTick, this.hunchOld, this.hunch);
     }
 
+    /** 0..1: how far the model has turned into its swimming pose. */
+    public float swim(float partialTick) {
+        return Mth.lerp(partialTick, this.swimOld, this.swim);
+    }
+
+    /** In water that is too deep to wade: up to its chest, or with more water under its feet. */
+    public boolean isAfloat() {
+        return this.isInWater() && (this.getFluidHeight(FluidTags.WATER) > this.getBbHeight() * SWIM_DEPTH
+                || (!this.onGround() && this.level().getFluidState(this.blockPosition().below()).is(FluidTags.WATER)));
+    }
+
     @Override
     protected void customServerAiStep() {
         super.customServerAiStep();
+        if (this.getAction() != Action.HUNT || !this.isInWater()) this.swimming = false;
         this.life++;
         this.actionTicks++;
         if (this.attackCooldown > 0) this.attackCooldown--;
@@ -250,7 +286,7 @@ public abstract class HauntEntity extends Monster {
     protected void stopMoving() {
         this.getNavigation().stop();
         Vec3 motion = this.getDeltaMovement();
-        this.setDeltaMovement(0, this.isNoGravity() ? 0 : motion.y, 0);
+        this.setDeltaMovement(0, this.isNoGravity() || this.isAfloat() ? 0 : motion.y, 0);
     }
 
     protected void face(Vec3 point, float maxTurn) {
@@ -351,8 +387,51 @@ public abstract class HauntEntity extends Monster {
             this.startScare(target);
             return;
         }
-        this.pursue(target, sees);
+        if (!this.swimTo(target)) this.pursue(target, sees);
         if (this.attackCooldown <= 0 && sees && this.isWithinMeleeAttackRange(target)) this.strike(target, 18);
+    }
+
+    /** Straight through the water, also down to a diver. False if it is not swimming now. */
+    protected boolean swimTo(ServerPlayer target) {
+        if (this.swimDetour > 0) this.swimDetour--;
+        this.swimming = this.isAfloat() && this.swimDetour <= 0;
+        if (!this.swimming) return false;
+        this.getNavigation().stop();
+        Vec3 delta = target.position().subtract(this.position());
+        double flat = delta.horizontalDistance();
+        double speed = this.swimSpeed();
+        double up;
+        if (this.horizontalCollision) {
+            // Out of the water at the shore, or up along an obstacle.
+            up = 0.35;
+            if (++this.swimBlocked > SWIM_BLOCKED_TICKS) {
+                this.swimBlocked = 0;
+                this.swimDetour = SWIM_DETOUR_TICKS;
+            }
+        } else {
+            this.swimBlocked = Math.max(0, this.swimBlocked - 1);
+            // Somebody in a boat or on the shore: stay at the surface, with the back out of the water.
+            double surface = (this.getFluidHeight(FluidTags.WATER) - this.getBbHeight() * SWIM_DEPTH) * 0.4;
+            up = Mth.clamp(isInWater(target) ? delta.y : surface, -speed, speed);
+        }
+        Vec3 move = flat < 0.05 ? Vec3.ZERO : new Vec3(delta.x / flat, 0, delta.z / flat).scale(Math.min(flat, speed));
+        this.setDeltaMovement(move.x, up, move.z);
+        if (flat > 0.3) {
+            float yaw = (float) (Mth.atan2(delta.z, delta.x) * Mth.RAD_TO_DEG) - 90;
+            this.setYRot(Mth.approachDegrees(this.getYRot(), yaw, 25));
+            this.setYBodyRot(this.getYRot());
+        }
+        return true;
+    }
+
+    /** Feet in the water. The flag of the player itself is one tick old. */
+    protected static boolean isInWater(Player player) {
+        return player.level().getFluidState(player.blockPosition()).is(FluidTags.WATER);
+    }
+
+    /** Blocks per tick. A swimming player makes about 0.11, sprinting 0.28. */
+    protected double swimSpeed() {
+        return 0.24;
     }
 
     /** One tick of getting closer. */
@@ -360,7 +439,8 @@ public abstract class HauntEntity extends Monster {
         // At once after a stop, otherwise it hesitates. The first tick of an action is number 1.
         if (this.tickCount % 8 == 0 || this.actionTicks <= 1) this.chase(target);
         // Paths end one block early next to beds, slabs and corners. Do not stand there and wait.
-        if (sees && this.getNavigation().isDone() && this.distanceTo(target) < 6) {
+        // The same at the shore, when the player is in the water.
+        if (sees && this.getNavigation().isDone() && (this.distanceTo(target) < 6 || isInWater(target))) {
             this.getMoveControl().setWantedPosition(target.getX(), target.getY(), target.getZ(), this.huntSpeed());
         }
         this.clearWay(target);
@@ -625,6 +705,12 @@ public abstract class HauntEntity extends Monster {
     @Override
     public float getPickRadius() {
         return 0.2F;
+    }
+
+    /** Rivers do not carry it away. */
+    @Override
+    public boolean isPushedByFluid() {
+        return false;
     }
 
     @Override

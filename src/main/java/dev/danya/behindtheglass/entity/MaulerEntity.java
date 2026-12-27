@@ -64,7 +64,7 @@ public class MaulerEntity extends RipperEntity {
 
     public static AttributeSupplier.Builder createAttributes() {
         return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 90).add(Attributes.MOVEMENT_SPEED, 0.53)
-                .add(Attributes.ATTACK_DAMAGE, 8).add(Attributes.FOLLOW_RANGE, 64).add(Attributes.STEP_HEIGHT, 1.1).add(Attributes.KNOCKBACK_RESISTANCE, 0.9);
+                .add(Attributes.ATTACK_DAMAGE, 8).add(Attributes.FOLLOW_RANGE, 64).add(Attributes.WATER_MOVEMENT_EFFICIENCY, 1).add(Attributes.STEP_HEIGHT, 1.1).add(Attributes.KNOCKBACK_RESISTANCE, 0.9);
     }
 
     @Override
@@ -183,6 +183,11 @@ public class MaulerEntity extends RipperEntity {
             // Otherwise the jumpscare starts by itself, because it is right in front of the player.
             return;
         }
+        if (this.actionTicks > 2 && this.isAfloat()) {
+            this.land();
+            this.setAction(Action.HUNT);
+            return;
+        }
         boolean landed = this.actionTicks > 2 && this.verticalCollisionBelow;
         if (!landed && this.actionTicks <= this.leapTicks + 12 && !(this.horizontalCollision && this.actionTicks > 2)) return;
         this.land();
@@ -278,6 +283,11 @@ public class MaulerEntity extends RipperEntity {
         if (this.getSurface().getAxis().isHorizontal()) return this.faceAt(0.1, 2.0);
         if (this.getAction() == Action.SCARE || !this.isUpright() || this.underLowCeiling()) return this.faceAt(1.4, 1.5);
         return this.getAction() == Action.STAND ? this.faceAt(0.9, 2.6) : this.faceAt(1.3, 2.2);
+    }
+
+    @Override
+    protected double swimSpeed() {
+        return 0.42;
     }
 
     @Override

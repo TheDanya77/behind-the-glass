@@ -14,10 +14,12 @@ public abstract class HauntModel<T extends HauntEntity> extends HierarchicalMode
 
     private final ModelPart whole;
     protected final ModelPart root;
+    private final ModelPart headPart;
 
     protected HauntModel(ModelPart whole) {
         this.whole = whole;
         this.root = whole.getChild("root");
+        this.headPart = this.part("head");
     }
 
     @Override
@@ -33,6 +35,25 @@ public abstract class HauntModel<T extends HauntEntity> extends HierarchicalMode
     public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float age, float headYaw, float headPitch) {
         this.whole.getAllParts().forEach(ModelPart::resetPose);
         this.animate(entity, limbSwing, Math.min(limbSwingAmount, 1), age, age - entity.tickCount, headYaw * DEG, headPitch * DEG);
+        float partialTick = age - entity.tickCount;
+        // Upright for the jumpscare, otherwise the face would be in the wrong place.
+        this.swim(entity.swim(partialTick) * (1 - entity.blend(Action.SCARE, partialTick)));
+    }
+
+    /** Those that walk upright lie down in the water. The feet are the pivot, so the body also has to move up and back. */
+    void swim(float amount) {
+        if (this.swimTilt() == 0) return;
+        float tilt = this.swimTilt() * amount;
+        this.root.xRot += tilt * DEG;
+        this.root.y -= amount * 0.7F * UNITS;
+        this.root.z += amount * 1.1F * UNITS;
+        // Looks ahead, not at the ground.
+        this.headPart.xRot -= tilt * 0.8F * DEG;
+    }
+
+    /** Degrees. 0 for those that are level anyway. */
+    protected float swimTilt() {
+        return 0;
     }
 
     protected abstract void animate(T entity, float swing, float amount, float age, float partialTick, float headYaw, float headPitch);

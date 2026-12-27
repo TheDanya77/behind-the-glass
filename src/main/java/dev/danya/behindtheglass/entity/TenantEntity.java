@@ -44,7 +44,7 @@ public class TenantEntity extends HauntEntity {
 
     public static AttributeSupplier.Builder createAttributes() {
         return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 60).add(Attributes.MOVEMENT_SPEED, 0.403)
-                .add(Attributes.ATTACK_DAMAGE, 7).add(Attributes.FOLLOW_RANGE, 64).add(Attributes.STEP_HEIGHT, 1.1).add(Attributes.KNOCKBACK_RESISTANCE, 0.6);
+                .add(Attributes.ATTACK_DAMAGE, 7).add(Attributes.FOLLOW_RANGE, 64).add(Attributes.WATER_MOVEMENT_EFFICIENCY, 1).add(Attributes.STEP_HEIGHT, 1.1).add(Attributes.KNOCKBACK_RESISTANCE, 0.6);
     }
 
     @Override
@@ -160,6 +160,11 @@ public class TenantEntity extends HauntEntity {
     protected float huntSpeed() {
         if (this.rage > 0) return 1.15F;
         return this.creeping ? 0.68F : 1.35F;
+    }
+
+    @Override
+    protected double swimSpeed() {
+        return this.creeping ? 0.12 : 0.34;
     }
 
     @Override

@@ -80,6 +80,7 @@ The author wants a new `mod_version` in `gradle.properties` with **every** chang
 - **The Knocker stops `ARM_REACH` in front of a closed door.** Its head is almost a block in front of its feet, so closer means through the wood.
 - **Real speed grows with the square of `MOVEMENT_SPEED` times `huntSpeed()`.** For 1.2 times faster, multiply by 1.1. The Knocker stays just below sprinting speed (5.6 blocks per second), so that running away works.
 - **The Ripper and the Mauler move by setting its velocity**, not with navigation, except when the way on foot is short. `getSurface()` says what it holds on to, and gravity is off unless that is the floor. In its AI step `xo`, `yo`, `zo` already equal the position.
+- **In deep water `swimTo()` replaces `pursue()`** and sets the velocity straight towards the player. `isAfloat()` tells when. New monsters also go in the tag `can_breathe_under_water`, otherwise they drown.
 - **Models use 32 units per block**, not 16. `HauntRenderer.scale()` halves them.
 - **The face is far in front of the hitbox.** If you change a pose or the geometry, also check `facePosition()`, `scareDistance()` and `HauntDirector.leanSpot()`.
 - **Poses start from the rest pose.** `setupAnim` resets every part first. Fade actions with `blend(...)`, do not switch poses instantly.
@@ -106,7 +107,8 @@ Use a new world with cheats, survival mode, night. Monsters do not attack in cre
 4. `phase 3`, then `event knock`: open the door, and the ribs open right at eye level.
 5. `event hunt_tenant`, `hunt_bent`, `hunt_knocker`: they get in through glass or doors, and none gets stuck. `hunt_ripper`: comes through the wall, its legs fold in the tunnel, and it turns smoothly onto walls and ceilings. `hunt_mauler`: comes on four legs, stands up smoothly 30 blocks away, and never pauses after a jump.
 6. Near a forest, `event watch_trees_group`: up to four of them next to trees behind you. They leave one by one when you look at them.
-7. Join a dedicated server with two players: no crash on start, private sounds reach only one player.
+7. Stand in deep water, dive, and sit in a boat: `event hunt_*` reaches you, and the Tenant and the Knocker lie flat while they swim.
+8. Join a dedicated server with two players: no crash on start, private sounds reach only one player.
 
 ## Style
 

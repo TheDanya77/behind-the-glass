@@ -46,6 +46,11 @@ public class KnockerModel extends HauntModel<KnockerEntity> {
     }
 
     @Override
+    protected float swimTilt() {
+        return 62;
+    }
+
+    @Override
     protected void animate(KnockerEntity entity, float swing, float amount, float age, float partial, float headYaw, float headPitch) {
         float knock = blend(entity, partial, Action.KNOCK);
         float hunt = blend(entity, partial, Action.HUNT, Action.SQUEEZE, Action.SLAM);

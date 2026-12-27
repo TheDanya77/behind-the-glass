@@ -46,6 +46,11 @@ public class TenantModel extends HauntModel<TenantEntity> {
     }
 
     @Override
+    protected float swimTilt() {
+        return 62;
+    }
+
+    @Override
     protected void animate(TenantEntity entity, float swing, float amount, float age, float partial, float headYaw, float headPitch) {
         float glass = blend(entity, partial, Action.GLASS);
         float frozen = blend(entity, partial, Action.FROZEN);
