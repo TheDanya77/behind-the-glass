@@ -2,6 +2,7 @@ package dev.danya.behindtheglass;
 
 import dev.danya.behindtheglass.entity.BentEntity;
 import dev.danya.behindtheglass.entity.KnockerEntity;
+import dev.danya.behindtheglass.entity.RipperEntity;
 import dev.danya.behindtheglass.entity.TenantEntity;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -35,6 +36,9 @@ public final class ModRegistry {
     public static final DeferredHolder<EntityType<?>, EntityType<KnockerEntity>> KNOCKER = ENTITIES.register("knocker",
             () -> EntityType.Builder.of(KnockerEntity::new, MobCategory.MONSTER).sized(0.6F, 1.95F).eyeHeight(1.6F)
                     .clientTrackingRange(10).updateInterval(1).build("knocker"));
+    public static final DeferredHolder<EntityType<?>, EntityType<RipperEntity>> RIPPER = ENTITIES.register("ripper",
+            () -> EntityType.Builder.of(RipperEntity::new, MobCategory.MONSTER).sized(0.6F, 0.95F).eyeHeight(0.6F)
+                    .clientTrackingRange(10).updateInterval(1).build("ripper"));
 
     public static final DeferredHolder<SoundEvent, SoundEvent> TAP_GLASS = sound("tap_glass");
     public static final DeferredHolder<SoundEvent, SoundEvent> GLASS_SQUEAK = sound("glass_squeak");
@@ -45,6 +49,9 @@ public final class ModRegistry {
     public static final DeferredHolder<SoundEvent, SoundEvent> SCRATCH = sound("scratch");
     public static final DeferredHolder<SoundEvent, SoundEvent> FOOTSTEP = sound("footstep");
     public static final DeferredHolder<SoundEvent, SoundEvent> TENANT_STEP = sound("tenant_step");
+    public static final DeferredHolder<SoundEvent, SoundEvent> BENT_STEP = sound("bent_step");
+    public static final DeferredHolder<SoundEvent, SoundEvent> RIPPER_STEP = sound("ripper_step");
+    public static final DeferredHolder<SoundEvent, SoundEvent> RIPPER_CALL = sound("ripper_call");
     public static final DeferredHolder<SoundEvent, SoundEvent> BREATH = sound("breath");
     public static final DeferredHolder<SoundEvent, SoundEvent> WHISPER = sound("whisper");
     public static final DeferredHolder<SoundEvent, SoundEvent> BONE_CRACK = sound("bone_crack");
@@ -55,6 +62,7 @@ public final class ModRegistry {
     public static final DeferredHolder<SoundEvent, SoundEvent> SCARE_TENANT = sound("scare_tenant");
     public static final DeferredHolder<SoundEvent, SoundEvent> SCARE_BENT = sound("scare_bent");
     public static final DeferredHolder<SoundEvent, SoundEvent> SCARE_KNOCKER = sound("scare_knocker");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SCARE_RIPPER = sound("scare_ripper");
     public static final DeferredHolder<SoundEvent, SoundEvent> STINGER = sound("stinger");
     public static final DeferredHolder<SoundEvent, SoundEvent> VANISH = sound("vanish");
     public static final DeferredHolder<SoundEvent, SoundEvent> HEARTBEAT = sound("heartbeat");
@@ -65,6 +73,8 @@ public final class ModRegistry {
             () -> new DeferredSpawnEggItem(BENT, 0x8F7268, 0x5C120F, new Item.Properties()));
     public static final DeferredItem<Item> KNOCKER_EGG = ITEMS.register("knocker_spawn_egg",
             () -> new DeferredSpawnEggItem(KNOCKER, 0x6A6858, 0x55130F, new Item.Properties()));
+    public static final DeferredItem<Item> RIPPER_EGG = ITEMS.register("ripper_spawn_egg",
+            () -> new DeferredSpawnEggItem(RIPPER, 0x5D5654, 0x6E130E, new Item.Properties()));
 
     static {
         TABS.register("main", () -> CreativeModeTab.builder()
@@ -74,6 +84,7 @@ public final class ModRegistry {
                     out.accept(TENANT_EGG.get());
                     out.accept(BENT_EGG.get());
                     out.accept(KNOCKER_EGG.get());
+                    out.accept(RIPPER_EGG.get());
                 })
                 .build());
     }
@@ -94,6 +105,7 @@ public final class ModRegistry {
         event.put(TENANT.get(), TenantEntity.createAttributes().build());
         event.put(BENT.get(), BentEntity.createAttributes().build());
         event.put(KNOCKER.get(), KnockerEntity.createAttributes().build());
+        event.put(RIPPER.get(), RipperEntity.createAttributes().build());
     }
 
     private ModRegistry() {}

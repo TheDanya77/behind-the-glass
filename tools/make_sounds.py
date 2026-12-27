@@ -6,7 +6,7 @@ import numpy as np,subprocess,sys,os,json
 from scipy.signal import butter,sosfilt,fftconvolve
 SR=44100; OUT=sys.argv[1]; ONLY=tuple(sys.argv[2:]);
 # Recorded sounds from import_sounds.py. Written here only when they are named on the command line.
-IMPORTED=('footstep','tenant_step','knock_','tap_glass','scare_tenant','scare_knocker'); os.makedirs(OUT,exist_ok=True); R=np.random.default_rng(66)
+IMPORTED=('footstep','tenant_step','ripper_step','knock_','tap_glass','scare_tenant','scare_knocker'); os.makedirs(OUT,exist_ok=True); R=np.random.default_rng(66)
 T=lambda s:np.arange(int(SR*s))/SR
 noise=lambda n:R.standard_normal(n)
 def filt(x,lo=None,hi=None,o=2):
@@ -169,3 +169,27 @@ for v in range(3):
     x=np.zeros(int(1.1*SR)); add(x,stomp(R.uniform(60,72),.7),.004); add(x,knuckle(BOARD,.3,2.2,.6),.0,1.3); add(x,knuckle(BOARD,.08,.8,.6),R.uniform(.12,.16),.35)
     if v!=1: c=creak(R.uniform(.35,.55),R.uniform(38,60),R.uniform(70,130)); add(x,c/np.abs(c).max(),.16,.28)
     save(f'roof_steps{v+1}',room(loud(filt(x,hi=4000),3.4),.45,.3,2200),.97)
+
+# ---- The Bent's hands and the Ripper. Own seed again.
+R=np.random.default_rng(3107)
+def slap(f,g):
+    """A wet palm: a body thump, skin that smacks flat, and a little that sticks and lets go."""
+    x=np.zeros(int(.3*SR)); t=T(.2); add(x,np.sin(2*np.pi*(f*t+1.2*(1-np.exp(-t*50))))*np.exp(-t/.035),0,.8); add(x,loud(burst(.09,350,2600,.014),2),0,.9); add(x,burst(.05,2200,6500,.006),.001,.5)
+    n=int(.09*SR); w=filt(noise(n),500,2400)*(np.sin(2*np.pi*np.cumsum(smooth(n,30,40,130))/SR)>.2)*np.hanning(n); add(x,w,.055,.45); return g*x
+def nails(d,rate): # four nails that drag over the floor
+    n=int(d*SR); p=np.diff(np.floor(np.cumsum(smooth(n,25,rate*.6,rate*1.5))/SR),prepend=0); return filt(fftconvolve(p,modes([1850,2900,4300,6100],[.004,.003,.002,.0015],[1,.9,.7,.4],.03))[:n]+.05*noise(n),900,8000)*env(n,.008,d*.6)
+for v in range(4):
+    x=np.zeros(int(.62*SR)); at=.004
+    for i in range(4): add(x,slap(R.uniform(78,120),[1,.62,.9,.55][i]*R.uniform(.85,1.1)),at); c=nails(R.uniform(.05,.09),R.uniform(120,260)); add(x,c/np.abs(c).max(),at+.02,.3); at+=[.062,.11,.06,0][i]*R.uniform(.85,1.2)
+    c=crack(2); add(x,c,R.uniform(.1,.2),.55)      # a joint that bends the wrong way
+    save(f'bent_step{v+1}',room(loud(x,2.6),.25,.18,3600),.95)
+for v in range(4):
+    x=np.zeros(int(.5*SR)); at=.004
+    for i in range(3): add(x,stomp(R.uniform(70,95),.5),at); add(x,knuckle([(640,.012,1.),(1130,.010,.9),(1890,.007,.8),(3150,.005,.5)],1.4,1.2,.12),at,.8); c=nails(R.uniform(.07,.12),R.uniform(70,150)); add(x,c/np.abs(c).max(),at+.012,.6); at+=R.uniform(.05,.085)
+    save(f'ripper_step{v+1}',room(loud(x,2.8),.25,.18,4200),.95)
+for v in range(2): # jaws of bone that click faster and faster, over a throat without a voice
+    d=1.7; n=int(d*SR); x=np.zeros(int(2.*SR)); at=.02; gap=.15
+    while at<d-.15: add(x,knuckle([(780,.010,1.),(1420,.008,.9),(2300,.006,.7)],1.2,.6,.09),at,.5+.5*at/d); at+=gap*R.uniform(.8,1.2); gap*=[.88,.91][v]; gap=max(gap,.022)
+    y=formants(glottal(np.interp(np.linspace(0,1,n),[0,.6,1],[60,88,48])*(1+.08*smooth(n,13,-1,1)),n,.2,.7)+.5*noise(n),[(420,620,1),(1100,1500,.9),(2700,3000,.6)],6); add(x,loud(y,3)*np.linspace(.15,1,n)*env(n,.2,.3),0,.45); save(f'ripper_call{v+1}',room(loud(x,1.8),.8,.4,3200),.9)
+v1=scream(1.5,210,430,150,.22,.85,[(850,1100,1),(1800,2100,1),(3200,3400,.9)],1.1,6); v2=scream(1.5,900,1640,800,.16,.5,HI,.8,4)
+x=scare(v1+.7*v2,740,.4); add(x,loud(nails(.7,45),3),.0,.35); save('scare_ripper',x,.9)

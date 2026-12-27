@@ -149,4 +149,44 @@ def knocker():
     fl=al.part('fore_l',(1,24,0),(-26,0,6)); fl.box(-1.5,0,-1.5,3,24,3,'skin',grime=.5).box(-2,-1.5,-2,4,4,4,'skin')
     hl=fl.part('hand_l',(0,23.5,0),(4,0,0)); hl.box(-3,0,-1,6,6,2,'skin',grime=.8); fingers(hl,'l',4,8,7,5.6,30,tag='kf',palmw=6)
     return root
-MODELS=dict(tenant=(tenant,256),bent=(bent,256),knocker=(knocker,256))
+
+def ripper():
+    r=random.Random(37); root=P('root',(0,24,0))
+    b=root.part('body',(0,-15,0))
+    ch=b.part('chest',(0,0,0),(4,0,0)); ch.box(-6,-4,-15,12,8,16,'gore',hollow=.4)
+    for i in range(5):
+        w=[14,17,18,17,14][i]; h=[9,10,11,10,9][i]
+        ch.box(-w/2,-h/2-.5,-14.5+i*3,w,h,2,'skin',g=-.2,rib=1)
+    ch.box(-9,-5,-16,18,6,5,'skin')
+    for i in range(5): ch.box(-1,-9+abs(i-1)*.6,-15+i*3.4,2,4,2,'bone',g=-.1)
+    ab=b.part('abdomen',(0,0,1),(-10,0,0)); ab.box(-4,-3,-1,8,6,12,'skin',hollow=.6)
+    for i in range(3): ab.box(-1,-5+i*.4,1+i*3.6,2,3,2,'bone',g=-.1)
+    pl=ab.part('pelvis',(0,0,10),(-8,0,0)); pl.box(-5,-3,0,10,6,7,'skin').box(-1,-4,1,2,2,5,'bone')
+    nk=ch.part('neck',(0,-1,-15),(10,0,0)); nk.box(-3,-3,-8,6,6,9,'skin').box(-1,-4,-7,2,2,6,'bone',g=-.1)
+    hd=nk.part('head',(0,0,-7),(-8,0,6))
+    # The skull is a wedge: no nose, no upper jaw, and the rest of the face opens sideways.
+    hd.box(-5,-5,-9,10,5,10,'skin').box(-4,-6,-6,8,1,7,'skin').box(-3,-.5,-6,6,3,7,'throat')
+    hd.box(-5.4,-3.6,-9.8,11,2,3,'skin',g=-.15)
+    for x,y in ((-4.4,-2.4),(3.4,-2.4),(-2.9,-1.4),(1.9,-1.4),(-3.9,-.9),(2.9,-.9)):
+        hd.box(x-.5,y-.5,-9.3,2,2,1,'void',g=-.05); hd.box(x,y,-9.6,1,1,1,'ember',g=-.12)
+    for s,k in (('l',1),('r',-1)):
+        j=hd.part(f'jaw_{s}',(3.5*k,1,-1),(0,-13*k,0)); x0=-3.5 if k>0 else -.5
+        j.box(x0,-1.5,-10,4,6,11,'skin',grime=.4,face='chin').box(x0+(-.4 if k>0 else 3.4),-1,-9.5,1,5,9,'gore')
+        for i in range(5):
+            j.box(-4.6 if k>0 else 2.6,-1.2+(i%2)*2.4,-9.8+i*1.7,2,1,1,'teeth',g=-.05)
+        j.box(-3 if k>0 else 2,.4,-13.5,1,2,4,'bone',g=.1)
+    tg=hd.part('tongue',(0,1.6,-3),(6,0,0)); tg.box(-1,-.5,-9,2,1,9,'throat',g=.05)
+    # Front pair: digging arms with bone blades. Two more pairs carry the body.
+    for nm,par,piv,z1,z2,yaw,lu,ll in (('fl',ch,(7,-2,-13),-118,100,38,15,20),('fr',ch,(-7,-2,-13),118,-100,-38,15,20),
+            ('ml',ch,(7,-1,-3),-118,102,0,14,21),('mr',ch,(-7,-1,-3),118,-102,0,14,21),('bl',pl,(4.5,-1,4),-116,98,-14,15,21),('br',pl,(-4.5,-1,4),116,-98,14,15,21)):
+        k=1 if nm[1]=='l' else -1; front=nm[0]=='f'
+        u=par.part(f'up_{nm}',piv,(0,yaw,z1)); u.box(-2,-1,-2,4,lu+1,4,'skin',g=.2 if front else -.1).box(-2.5,lu-3,-2.5,5,5,5,'skin',g=0 if front else -.3)
+        f=u.part(f'lo_{nm}',(0,lu,0),(0,0,z2)); f.box(-1.5,-1,-1.5,3,ll,3,'raw' if front else 'skin',g=.25 if front else 0,grime=.6)
+        h=f.part(f'hand_{nm}',(0,ll-1.5,0),(0,0,16*k)); h.box(-2.5,-1,-3,5,3,6,'skin',grime=.9)
+        n=3 if front else 4
+        for i in range(n):
+            t=i/(n-1)-.5; g=h.part(f'cl{i}_{nm}',(t*4,.4,-2.4),(10,-t*50,0))
+            if front: g.box(-1,-1,-7,2,2,7,'bone',g=-.1).box(-.5,-.4,-12,1,2,6,'nail',g=.05)
+            else: g.box(-.5,-.6,-6,1,1,6,'skin',grime=1).box(-.5,-.5,-8,1,1,3,'nail',g=-.1)
+    return root
+MODELS=dict(tenant=(tenant,256),bent=(bent,256),knocker=(knocker,256),ripper=(ripper,256))

@@ -12,6 +12,10 @@ public enum HauntEvent {
     BREATH,
     /** A tall figure far away, gone when you look properly. */
     FIGURE,
+    /** Somebody stands next to a tree and watches. */
+    WATCH_TREES,
+    /** All of them, each at a different tree. */
+    WATCH_TREES_GROUP,
     /** The Tenant stands at your window and looks in. */
     WATCH_WINDOW,
     /** The Bent hangs upside down at an upper window. */
@@ -22,7 +26,8 @@ public enum HauntEvent {
     KNOCK,
     HUNT_TENANT,
     HUNT_BENT,
-    HUNT_KNOCKER;
+    HUNT_KNOCKER,
+    HUNT_RIPPER;
 
     public boolean isHunt() {
         return this.ordinal() >= HUNT_TENANT.ordinal();

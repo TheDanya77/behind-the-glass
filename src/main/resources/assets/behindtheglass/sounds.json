@@ -70,6 +70,37 @@
       "behindtheglass:tenant_step5"
     ]
   },
+  "bent_step": {
+    "subtitle": "subtitles.behindtheglass.bent_step",
+    "sounds": [
+      "behindtheglass:bent_step1",
+      "behindtheglass:bent_step2",
+      "behindtheglass:bent_step3",
+      "behindtheglass:bent_step4"
+    ]
+  },
+  "ripper_step": {
+    "subtitle": "subtitles.behindtheglass.ripper_step",
+    "sounds": [
+      "behindtheglass:ripper_step1",
+      "behindtheglass:ripper_step2",
+      "behindtheglass:ripper_step3",
+      "behindtheglass:ripper_step4"
+    ]
+  },
+  "ripper_call": {
+    "subtitle": "subtitles.behindtheglass.ripper_call",
+    "sounds": [
+      "behindtheglass:ripper_call1",
+      "behindtheglass:ripper_call2"
+    ]
+  },
+  "scare_ripper": {
+    "subtitle": "subtitles.behindtheglass.scare_ripper",
+    "sounds": [
+      "behindtheglass:scare_ripper"
+    ]
+  },
   "breath": {
     "subtitle": "subtitles.behindtheglass.breath",
     "sounds": [

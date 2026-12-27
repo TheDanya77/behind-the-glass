@@ -14,6 +14,7 @@ from scipy.signal import butter, resample, sosfilt
 SR = 44100
 STEPS = "audiopapkin-monster-footsteps-on-gravel-295850.mp3"
 TENANT_STEPS = "ElevenLabs_Heavy_aggressive_giant_monster_running_footsteps_pounding_hard_on_concrete_asphalt,_rapid_thunderous.mp3"
+RIPPER_STEP = "hund-footsteps.mp3"
 DOOR = "Door Knock Sound Effect.mp3"
 WINDOW = "window-knock.mp3"
 TENANT = "entity-scream-horror.mp3"
@@ -28,6 +29,8 @@ PEAK = {TENANT: 0.6, KNOCKER: 0.6}
 CUTS = {
     **{f"footstep{i + 1}": (STEPS, at, at + 0.68, 0.25, 1.0, 3.0) for i, at in enumerate((0.40, 2.04, 7.06, 8.70, 17.00))},
     **{f"tenant_step{i + 1}": (TENANT_STEPS, at, at + 0.48, 0.15, 1.0, 4.0) for i, at in enumerate((0.585, 1.187, 1.752, 2.319, 2.927))},
+    # Only one step was recorded, so the variants differ in pitch.
+    **{f"ripper_step{i + 1}": (RIPPER_STEP, 0.612, 0.95, 0.12, speed, 1.8) for i, speed in enumerate((1.0, 0.92, 1.07, 0.86))},
     "knock_soft1": (DOOR, 3.30, 4.75, 0.35, 1.0, 1.2),
     "knock_soft2": (DOOR, 3.30, 4.75, 0.35, 0.94, 1.2),
     "knock_hard1": (DOOR, 0.88, 2.20, 0.40, 1.0, 1.8),

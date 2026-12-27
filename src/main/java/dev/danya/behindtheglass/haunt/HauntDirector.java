@@ -17,11 +17,13 @@ import dev.danya.behindtheglass.home.WindowSpot;
 import dev.danya.behindtheglass.net.DreadPayload;
 import dev.danya.behindtheglass.util.Sight;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -32,6 +34,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Difficulty;
@@ -51,6 +54,13 @@ public final class HauntDirector {
 
     private static final List<Task> TASKS = new ArrayList<>();
     private static long ticks;
+    private static final int TREE_SAMPLES = 700;
+    private static final double TREE_MIN = 14;
+    private static final double TREE_MAX = 32;
+    /** Watchers stand at least this far apart. */
+    private static final double TREE_GAP = 4;
+    /** The Ripper digs its way down, so it may also start far above. */
+    private static final int RIPPER_MAX_DEPTH = 45;
 
     public static void register(IEventBus bus) {
         bus.addListener(HauntDirector::onServerTick);
@@ -207,7 +217,9 @@ public final class HauntDirector {
         if (inside) {
             weights.put(HauntEvent.ROOF_STEPS, phase == 1 ? 10 : 5);
             weights.put(HauntEvent.TAP, phase == 1 ? 10 : 4);
+            weights.put(HauntEvent.WATCH_TREES, 4);
             if (phase >= 2) {
+                weights.put(HauntEvent.WATCH_TREES_GROUP, phase == 2 ? 2 : 4);
                 weights.put(HauntEvent.WATCH_WINDOW, 12);
                 weights.put(HauntEvent.WATCH_UPPER, 7);
                 weights.put(HauntEvent.BREATH, 3);
@@ -215,7 +227,9 @@ public final class HauntDirector {
             }
         } else {
             weights.put(HauntEvent.FOOTSTEPS, 8);
-            weights.put(HauntEvent.FIGURE, 9);
+            weights.put(HauntEvent.FIGURE, 7);
+            weights.put(HauntEvent.WATCH_TREES, 8);
+            if (phase >= 2) weights.put(HauntEvent.WATCH_TREES_GROUP, 5);
             if (phase >= 2) weights.put(HauntEvent.BREATH, 4);
             if (phase >= 2 && home) weights.put(HauntEvent.WATCH_FROM_INSIDE, 12);
         }
@@ -223,6 +237,7 @@ public final class HauntDirector {
             int hunt = phase == 4 ? 9 : 2;
             weights.put(HauntEvent.HUNT_TENANT, hunt);
             weights.put(HauntEvent.HUNT_BENT, hunt);
+            weights.put(HauntEvent.HUNT_RIPPER, phase == 4 ? 7 : 1);
             if (inside) weights.put(HauntEvent.HUNT_KNOCKER, hunt);
         }
         weights.remove(haunt.lastEvent);
@@ -246,6 +261,8 @@ public final class HauntDirector {
             case FOOTSTEPS -> footsteps(player);
             case BREATH -> breath(player);
             case FIGURE -> figure(player);
+            case WATCH_TREES -> watchTrees(player, layout, 1);
+            case WATCH_TREES_GROUP -> watchTrees(player, layout, 4);
             case WATCH_WINDOW -> watchWindow(player, layout, false);
             case WATCH_UPPER -> watchUpper(player, layout);
             case WATCH_FROM_INSIDE -> watchFromInside(player, layout);
@@ -253,6 +270,7 @@ public final class HauntDirector {
             case HUNT_TENANT -> watchWindow(player, layout, true) || huntFromDark(player, ModRegistry.TENANT.get());
             case HUNT_BENT -> huntFromDark(player, ModRegistry.BENT.get());
             case HUNT_KNOCKER -> knock(player, haunt, layout, true);
+            case HUNT_RIPPER -> huntFromDark(player, ModRegistry.RIPPER.get());
         };
         if (done && event.isHunt()) {
             haunt.calmDown();
@@ -346,6 +364,66 @@ public final class HauntDirector {
             return spawn(player, ModRegistry.TENANT.get(), pos, player.position(), Action.STAND) != null;
         }
         return false;
+    }
+
+    /** One or several of them, each next to its own tree. They leave one by one when you look at them. */
+    private static boolean watchTrees(ServerPlayer player, @Nullable HomeLayout layout, int count) {
+        ServerLevel level = player.serverLevel();
+        List<Vec3> spots = treeSpots(player, layout);
+        List<EntityType<? extends HauntEntity>> types = new ArrayList<>(List.of(ModRegistry.TENANT.get(), ModRegistry.BENT.get(), ModRegistry.KNOCKER.get(), ModRegistry.RIPPER.get()));
+        Collections.shuffle(types, new Random(player.getRandom().nextLong()));
+        List<Vec3> chosen = new ArrayList<>();
+        List<EntityType<? extends HauntEntity>> who = new ArrayList<>();
+        for (EntityType<? extends HauntEntity> type : types) {
+            if (chosen.size() == count) break;
+            for (Vec3 spot : spots) {
+                if (chosen.stream().anyMatch(other -> other.closerThan(spot, TREE_GAP))) continue;
+                // The low ones disappear behind a small hill much sooner.
+                if (!Sight.clear(level, player.getEyePosition(), spot.add(0, type.getHeight() * 0.8, 0))) continue;
+                chosen.add(spot);
+                who.add(type);
+                break;
+            }
+        }
+        // One of them alone is a different event.
+        if (chosen.size() < Math.min(count, 2)) return false;
+        for (int i = 0; i < chosen.size(); i++) {
+            HauntEntity monster = spawn(player, who.get(i), chosen.get(i), player.position(), Action.STAND);
+            if (monster != null) monster.linger();
+        }
+        Vec3 first = chosen.getFirst();
+        // They are behind you. Something has to make you turn around.
+        later(50, () -> whisperTo(player, ModRegistry.WHISPER.get(), first.add(0, 1.5, 0), 2.0F, 0.8F));
+        return true;
+    }
+
+    /** Free places next to tree trunks that nobody is looking at. */
+    private static List<Vec3> treeSpots(ServerPlayer player, @Nullable HomeLayout layout) {
+        ServerLevel level = player.serverLevel();
+        RandomSource random = player.getRandom();
+        List<Vec3> spots = new ArrayList<>();
+        for (int i = 0; i < TREE_SAMPLES; i++) {
+            double angle = random.nextDouble() * Math.PI * 2;
+            double distance = TREE_MIN + random.nextDouble() * (TREE_MAX - TREE_MIN);
+            BlockPos column = BlockPos.containing(player.getX() + Math.cos(angle) * distance, player.getY(), player.getZ() + Math.sin(angle) * distance);
+            if (!level.isLoaded(column)) continue;
+            BlockPos ground = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column);
+            if (Math.abs(ground.getY() - player.getY()) > 14 || !level.getFluidState(ground.below()).isEmpty()) continue;
+            if (Direction.Plane.HORIZONTAL.stream().noneMatch(side -> isTrunk(level, ground.relative(side)))) continue;
+            if (!level.getBlockState(ground).getCollisionShape(level, ground).isEmpty() || !level.getBlockState(ground.above()).getCollisionShape(level, ground.above()).isEmpty()) continue;
+            Vec3 pos = Vec3.atBottomCenterOf(ground);
+            if ((layout != null && layout.contains(ground)) || spots.contains(pos) || Sight.spotObserved(level, pos)) continue;
+            spots.add(pos);
+        }
+        return spots;
+    }
+
+    /** Logs with leaves on top. A log cabin is not a tree. */
+    private static boolean isTrunk(ServerLevel level, BlockPos pos) {
+        if (!level.getBlockState(pos).is(BlockTags.LOGS)) return false;
+        BlockPos.MutableBlockPos top = pos.mutable();
+        for (int i = 0; i < 32 && level.getBlockState(top).is(BlockTags.LOGS); i++) top.move(Direction.UP);
+        return level.getBlockState(top).is(BlockTags.LEAVES);
     }
 
     /** Leaning forward, the face is 1.5 blocks in front of the feet. So it stands that far away, with its nose on the glass. */
@@ -455,14 +533,15 @@ public final class HauntDirector {
             double distance = 18 + random.nextDouble() * 12;
             BlockPos column = BlockPos.containing(player.getX() + Math.cos(angle) * distance, player.getY(), player.getZ() + Math.sin(angle) * distance);
             if (!level.isLoaded(column)) continue;
-            BlockPos ground = level.canSeeSky(player.blockPosition()) || Math.abs(level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column).getY() - player.getY()) < 10
-                    ? level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column) : null;
+            BlockPos surface = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column);
+            int maxDepth = type == ModRegistry.RIPPER.get() ? RIPPER_MAX_DEPTH : 10;
+            BlockPos ground = level.canSeeSky(player.blockPosition()) || Math.abs(surface.getY() - player.getY()) < maxDepth ? surface : null;
             if (ground == null || !level.getFluidState(ground.below()).isEmpty()) continue;
             Vec3 pos = Vec3.atBottomCenterOf(ground);
             if (Sight.spotObserved(level, pos)) continue;
             HauntEntity monster = spawn(player, type, pos, player.position(), Action.HUNT);
             if (monster == null) return false;
-            whisperTo(player, (type == ModRegistry.BENT.get() ? ModRegistry.SCREECH : ModRegistry.STINGER).get(), pos.add(0, 1, 0), 2.0F, 0.7F);
+            whisperTo(player, (type == ModRegistry.BENT.get() ? ModRegistry.SCREECH : type == ModRegistry.RIPPER.get() ? ModRegistry.RIPPER_CALL : ModRegistry.STINGER).get(), pos.add(0, 1, 0), 2.0F, 0.7F);
             return true;
         }
         return false;

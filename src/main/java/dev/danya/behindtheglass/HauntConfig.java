@@ -21,6 +21,9 @@ public final class HauntConfig {
     public static final ModConfigSpec.BooleanValue BREAK_DOORS = B
             .comment("The Knocker may break wooden doors (also needs the mobGriefing gamerule).")
             .define("breakDoors", true);
+    public static final ModConfigSpec.BooleanValue DIG_BLOCKS = B
+            .comment("The Ripper may dig through any block that can be broken (also needs the mobGriefing gamerule). Broken blocks drop as items.")
+            .define("digBlocks", true);
     public static final ModConfigSpec.BooleanValue SLEEP_SCARES = B
             .comment("Something may wake you up at night.")
             .define("sleepScares", true);

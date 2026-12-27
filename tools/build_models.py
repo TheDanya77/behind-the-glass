@@ -1,4 +1,4 @@
-"""Packs UVs, paints textures, writes <Name>Geometry.java."""
+"""Packs UVs, paints textures, writes <Name>Geometry.java.  python tools/build_models.py . [model ...]"""
 import sys,os,numpy as np
 from PIL import Image
 from spec import MODELS
@@ -19,7 +19,8 @@ C=lambda h: np.array([int(h[i:i+2],16) for i in (0,2,4)],float)
 def mix(a,b,t): t=np.clip(t,0,1)[...,None]; return a*(1-t)+b*t
 PAL=dict(tenant=dict(hi='b9b2a4',mid='8a8377',lo='4a4541',vein='4b4a5c',blood='4a1512',grime='17130f'),
          bent=dict(hi='c0a99a',mid='8f7268',lo='4b302c',vein='5a2b35',blood='5c120f',grime='1a100d'),
-         knocker=dict(hi='94907c',mid='6a6858',lo='35352c',vein='3a4038',blood='55130f',grime='12120e'))
+         knocker=dict(hi='94907c',mid='6a6858',lo='35352c',vein='3a4038',blood='55130f',grime='12120e'),
+         ripper=dict(hi='a89f98',mid='5d5654',lo='262122',vein='5a2a2a',blood='38100e',grime='0d0a0a'))
 def paint(model,c,face,p,uv,wh):
     """p: local 3d positions per texel, uv: 0..1 on face, wh: face size in texels"""
     P=PAL[model]; m=c['mat']; n=fbm(p+hash(model)%1*0+len(model)*5,.22); fine=rng.random(n.shape)
@@ -113,7 +114,7 @@ def build(name):
         L.append(f'        {"PartDefinition "+var+" = " if p.kids else ""}{parent}.addOrReplaceChild("{p.name}", {b},\n            {pose});')
         for k in p.kids: emit(k,var,'p_'+k.name)
     emit(root,'mesh.getRoot()','p_root')
-    open(f'{JAVA}/{cn}.java','w').write(f'''package dev.danya.behindtheglass.client.model;
+    open(f'{JAVA}/{cn}.java','w',newline='\n').write(f'''package dev.danya.behindtheglass.client.model;
 
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.CubeDeformation;
@@ -137,4 +138,4 @@ public final class {cn} {{
 }}
 ''')
     print(name,len(cs),'boxes, texture',size,H,'used',used)
-for n in MODELS: build(n)
+for n in sys.argv[2:] or MODELS: build(n)

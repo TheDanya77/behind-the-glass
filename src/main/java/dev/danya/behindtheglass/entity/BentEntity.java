@@ -22,6 +22,9 @@ public class BentEntity extends HauntEntity {
     private static final int WINDUP_TICKS = 18;
     private static final int MAX_CHARGE_TICKS = 50;
     private static final int STUN_TICKS = 40;
+    /** One step sound is a whole round of four hands. */
+    private static final int STEP_TICKS = 7;
+    private static final int CHARGE_STEP_TICKS = 4;
 
     private int chargeCooldown = 30;
     private float chargeYaw;
@@ -60,8 +63,8 @@ public class BentEntity extends HauntEntity {
                     }
                 }
                 super.tickHunt();
-                if (this.tickCount % 14 == 0 && this.getDeltaMovement().horizontalDistanceSqr() > 0.004) {
-                    this.playSound(ModRegistry.SKITTER.get(), 0.9F, 0.9F + this.random.nextFloat() * 0.2F);
+                if (this.tickCount % STEP_TICKS == 0 && this.getDeltaMovement().horizontalDistanceSqr() > 0.004) {
+                    this.playSound(ModRegistry.BENT_STEP.get(), 1.8F, 0.88F + this.random.nextFloat() * 0.2F);
                 }
             }
         }
@@ -96,7 +99,7 @@ public class BentEntity extends HauntEntity {
         double speed = Math.min(1.1, 0.36 + this.actionTicks * 0.06);
         this.smashGlass(direction);
         this.setDeltaMovement(direction.x * speed, this.getDeltaMovement().y, direction.z * speed);
-        if (this.actionTicks % 6 == 0) this.playSound(ModRegistry.SKITTER.get(), 1.3F, 1.3F);
+        if (this.actionTicks % CHARGE_STEP_TICKS == 0) this.playSound(ModRegistry.BENT_STEP.get(), 2.5F, 1.1F + this.random.nextFloat() * 0.15F);
 
         if (target != null && this.getBoundingBox().inflate(0.72, 0.4, 0.72).intersects(target.getBoundingBox())) {
             this.strike(target, 30);
@@ -165,6 +168,6 @@ public class BentEntity extends HauntEntity {
 
     @Override
     protected void playStepSound(BlockPos pos, BlockState state) {
-        // The skitter sound replaces single steps.
+        // tickHunt() plays all four hands at once.
     }
 }

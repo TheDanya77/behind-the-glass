@@ -284,6 +284,11 @@ public abstract class HauntEntity extends Monster {
         if (this.staredAt > this.patience || this.distanceTo(victim) < this.keepAway() || this.life > this.maxWatchTicks()) this.vanish();
     }
 
+    /** Part of a group: stays a little longer, so that there is time to count them. */
+    public void linger() {
+        this.patience = 45 + this.random.nextInt(50);
+    }
+
     protected float keepAway() {
         return 12;
     }
@@ -346,13 +351,19 @@ public abstract class HauntEntity extends Monster {
             this.startScare(target);
             return;
         }
+        this.pursue(target, sees);
+        if (this.attackCooldown <= 0 && sees && this.isWithinMeleeAttackRange(target)) this.strike(target, 18);
+    }
+
+    /** One tick of getting closer. */
+    protected void pursue(ServerPlayer target, boolean sees) {
         // At once after a stop, otherwise it hesitates.
         if (this.tickCount % 8 == 0 || this.actionTicks == 0) this.chase(target);
         // Paths end one block early next to beds, slabs and corners. Do not stand there and wait.
         if (sees && this.getNavigation().isDone() && this.distanceTo(target) < 6) {
             this.getMoveControl().setWantedPosition(target.getX(), target.getY(), target.getZ(), this.huntSpeed());
-        }        this.clearWay(target);
-        if (this.attackCooldown <= 0 && sees && this.isWithinMeleeAttackRange(target)) this.strike(target, 18);
+        }
+        this.clearWay(target);
     }
 
     protected void strike(ServerPlayer target, int cooldown) {
@@ -516,7 +527,7 @@ public abstract class HauntEntity extends Monster {
     }
 
     /** Opens doors in the way and smashes glass between it and the player. */
-    private void clearWay(ServerPlayer target) {
+    protected void clearWay(ServerPlayer target) {
         if (this.tickCount % 5 != 0) return;
         Vec3 direction = target.position().subtract(this.position());
         Path path = this.getNavigation().getPath();

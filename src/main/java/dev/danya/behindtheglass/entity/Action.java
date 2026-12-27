@@ -20,6 +20,8 @@ public enum Action {
     STUNNED,
     /** Beats on a closed door. */
     SLAM,
+    /** The Ripper tears blocks out of the way. */
+    DIG,
     /** Crawls through a window. */
     SQUEEZE,
     /** Jumpscare, right in front of the player. */
