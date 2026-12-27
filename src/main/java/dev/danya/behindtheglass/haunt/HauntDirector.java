@@ -277,7 +277,7 @@ public final class HauntDirector {
         int steps = 6 + random.nextInt(5);
         for (int i = 0; i < steps; i++) {
             Vec3 pos = from.lerp(to, (double) i / (steps - 1));
-            later(i * 14 + random.nextInt(4), () -> whisperTo(player, ModRegistry.ROOF_STEPS.get(), pos, 1.0F, 0.9F + random.nextFloat() * 0.15F));
+            later(i * 14 + random.nextInt(4), () -> whisperTo(player, ModRegistry.ROOF_STEPS.get(), pos, 1.8F, 0.9F + random.nextFloat() * 0.15F));
         }
         if (random.nextInt(3) == 0) later(steps * 14 + 60, () -> whisperTo(player, ModRegistry.SCRATCH.get(), to, 1.0F, 1.0F));
         return true;
@@ -288,7 +288,7 @@ public final class HauntDirector {
         WindowSpot window = layout.windows().stream().filter(WindowSpot::glass)
                 .min(Comparator.comparingDouble(w -> w.center().distSqr(player.blockPosition()))).orElse(null);
         if (window == null) return false;
-        whisperTo(player, ModRegistry.TAP_GLASS.get(), Vec3.atCenterOf(window.center()), 1.0F, 1.0F);
+        whisperTo(player, ModRegistry.TAP_GLASS.get(), Vec3.atCenterOf(window.center()), 1.5F, 1.0F);
         return true;
     }
 
@@ -303,7 +303,7 @@ public final class HauntDirector {
             later(i * 9, () -> {
                 // They only move while you move.
                 if (step < 3 || player.getKnownMovement().horizontalDistanceSqr() > 0.002) {
-                    whisperTo(player, ModRegistry.FOOTSTEP.get(), behind(player, 7 - step * 0.55), 0.9F, 0.85F + player.getRandom().nextFloat() * 0.1F);
+                    whisperTo(player, ModRegistry.FOOTSTEP.get(), behind(player, 7 - step * 0.55), 1.5F, 0.9F + player.getRandom().nextFloat() * 0.1F);
                 }
             });
         }
@@ -416,6 +416,16 @@ public final class HauntDirector {
         return false;
     }
 
+    /** An arm's length from the door if there is ground, otherwise right in front of it. */
+    private static Vec3 knockSpot(ServerLevel level, DoorSpot door) {
+        Vec3 far = KnockerEntity.standOff(level, door.pos(), door.out());
+        BlockPos feet = BlockPos.containing(far.x, door.stand().getY(), far.z);
+        boolean ground = !level.getBlockState(feet.below()).getCollisionShape(level, feet.below()).isEmpty();
+        boolean space = level.getBlockState(feet).getCollisionShape(level, feet).isEmpty()
+                && level.getBlockState(feet.above()).getCollisionShape(level, feet.above()).isEmpty();
+        return ground && space ? new Vec3(far.x, feet.getY(), far.z) : Vec3.atBottomCenterOf(door.stand());
+    }
+
     private static boolean knock(ServerPlayer player, PlayerHaunt haunt, @Nullable HomeLayout layout, boolean breakIn) {
         HomeCandidate home = haunt.home();
         if (layout == null || home == null || !layout.contains(player.blockPosition())) return false;
@@ -423,7 +433,7 @@ public final class HauntDirector {
         // The door you use most often.
         DoorSpot door = layout.doors().stream().max(Comparator.comparingInt(d -> home.doorUses.getOrDefault(d.pos(), 0))).orElse(null);
         if (door == null || !door.pos().closerThan(player.blockPosition(), 28)) return false;
-        Vec3 pos = Vec3.atBottomCenterOf(door.stand());
+        Vec3 pos = knockSpot(level, door);
         if (haunt.phase() <= 2 && !breakIn) {
             // Early on there is nobody behind the door. That comes later.
             Vec3 sound = Vec3.atCenterOf(door.pos());

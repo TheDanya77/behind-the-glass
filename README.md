@@ -22,9 +22,9 @@ To test without installing: `./gradlew runClient`.
 
 | Monster | Watches | Hunts | How to survive |
 | --- | --- | --- | --- |
-| **The Tenant** | Leans on ground-floor windows. Sometimes looks out of *your* window while you are outside. | Moves only when nobody looks at it. | Keep looking, but not longer than 8 seconds. |
+| **The Tenant** | Leans on ground-floor windows. Sometimes looks out of *your* window while you are outside. | Runs when nobody looks at it. A look stops it for a second, then it creeps closer. | Keep it in view and get away. After 8 seconds of staring it runs anyway. |
 | **The Bent** | Hangs upside down at upper windows. | Screeches, then charges very fast. | Step aside. If it hits a wall, it is stunned for 2 seconds. |
-| **The Knocker** | Knocks at the door you use most. | Slow, strong, breaks wooden doors. | Do not open. |
+| **The Knocker** | Knocks at the door you use most. | Strong, a little faster than you walk. Beats wooden doors down. | Do not open. If the door breaks, sprint. |
 
 ## Phases
 

@@ -1,4 +1,5 @@
 {
+  "fml.menu.mods.info.description.behindtheglass": "Вони дізнаються, де ти живеш. А потім знаходять вікна.\n\nПобудуй дім, і щось це помітить. Спершу кроки на даху і стук у скло. Потім обличчя у вікні. Потім стукіт у двері, якими ти ходиш найчастіше.\n\nТри монстри стежать за тобою, перш ніж напасти: Мешканець, Вивернутий і Стукальник. Працює в одиночній грі та в мультиплеєрі.",
   "itemGroup.behindtheglass": "Behind the Glass",
   "entity.behindtheglass.tenant": "Мешканець",
   "item.behindtheglass.tenant_spawn_egg": "Яйце виклику: Мешканець",
@@ -10,6 +11,7 @@
   "subtitles.behindtheglass.glass_squeak": "Палець ковзає по склу",
   "subtitles.behindtheglass.knock_soft": "Хтось стукає",
   "subtitles.behindtheglass.knock_hard": "Щось гатить у двері",
+  "subtitles.behindtheglass.door_slam": "Щось ламає двері",
   "subtitles.behindtheglass.roof_steps": "Кроки на даху",
   "subtitles.behindtheglass.scratch": "Шкряботіння",
   "subtitles.behindtheglass.footstep": "Кроки",

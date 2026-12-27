@@ -18,6 +18,8 @@ public enum Action {
     WINDUP,
     CHARGE,
     STUNNED,
+    /** Beats on a closed door. */
+    SLAM,
     /** Crawls through a window. */
     SQUEEZE,
     /** Jumpscare, right in front of the player. */

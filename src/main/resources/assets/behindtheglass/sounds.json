@@ -27,6 +27,14 @@
       "behindtheglass:knock_hard2"
     ]
   },
+  "door_slam": {
+    "subtitle": "subtitles.behindtheglass.door_slam",
+    "sounds": [
+      "behindtheglass:door_slam1",
+      "behindtheglass:door_slam2",
+      "behindtheglass:door_slam3"
+    ]
+  },
   "roof_steps": {
     "subtitle": "subtitles.behindtheglass.roof_steps",
     "sounds": [
@@ -47,7 +55,9 @@
     "sounds": [
       "behindtheglass:footstep1",
       "behindtheglass:footstep2",
-      "behindtheglass:footstep3"
+      "behindtheglass:footstep3",
+      "behindtheglass:footstep4",
+      "behindtheglass:footstep5"
     ]
   },
   "breath": {

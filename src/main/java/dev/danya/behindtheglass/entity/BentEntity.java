@@ -98,7 +98,7 @@ public class BentEntity extends HauntEntity {
         this.setDeltaMovement(direction.x * speed, this.getDeltaMovement().y, direction.z * speed);
         if (this.actionTicks % 6 == 0) this.playSound(ModRegistry.SKITTER.get(), 1.3F, 1.3F);
 
-        if (target != null && this.getBoundingBox().inflate(0.55, 0.4, 0.55).intersects(target.getBoundingBox())) {
+        if (target != null && this.getBoundingBox().inflate(0.72, 0.4, 0.72).intersects(target.getBoundingBox())) {
             this.strike(target, 30);
             target.knockback(1.1, -direction.x, -direction.z);
             target.hurtMarked = true;

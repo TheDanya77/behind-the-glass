@@ -49,6 +49,8 @@ public abstract class HauntEntity extends Monster {
     private static final byte EVENT_ATTACK = 4;
     private static final int SCARE_TICKS = 24;
     private static final int MAX_HUNT_TICKS = 2400;
+    /** Where to look for a low ceiling, in blocks in front of the feet. The upper body leans far ahead and needs time to go down. */
+    private static final double[] CEILING_CHECKS = {-0.5, 0, 0.8, 1.6};
 
     @Nullable protected UUID victimId;
     protected int actionTicks;
@@ -188,9 +190,30 @@ public abstract class HauntEntity extends Monster {
             this.blend[i] = Mth.approach(this.blend[i], i == action ? 1 : 0, fast ? 0.34F : 0.12F);
         }
         this.hunchOld = this.hunch;
-        BlockPos above = BlockPos.containing(this.getX(), this.getY() + 2.3, this.getZ());
-        boolean low = !this.level().getBlockState(above).getCollisionShape(this.level(), above).isEmpty();
-        this.hunch = Mth.approach(this.hunch, low ? 1 : 0, 0.1F);
+        this.hunch = Mth.approach(this.hunch, this.underLowCeiling() ? 1 : 0, 0.12F);
+    }
+
+    /** True under a low ceiling and already in front of a doorway, so that it ducks before the frame and not inside it. */
+    protected boolean underLowCeiling() {
+        Vec3 forward = Vec3.directionFromRotation(0, this.yBodyRot);
+        for (double distance : CEILING_CHECKS) {
+            BlockPos head = BlockPos.containing(this.position().add(forward.scale(distance)).add(0, 1.3, 0));
+            // A wall is not a doorway, and nothing behind it matters.
+            if (distance > 0 && !this.isPassable(head)) return false;
+            if (this.isPassable(head) && !this.isPassable(head.above())) return true;
+        }
+        return false;
+    }
+
+    private boolean isPassable(BlockPos pos) {
+        BlockState state = this.level().getBlockState(pos);
+        if (state.getBlock() instanceof DoorBlock) return this.walksThroughDoors() || state.getValue(DoorBlock.OPEN);
+        return state.getCollisionShape(this.level(), pos).isEmpty();
+    }
+
+    /** False if it stops in front of a closed door, so there is no reason to duck yet. */
+    protected boolean walksThroughDoors() {
+        return true;
     }
 
     /** 0..1: how much of this action's pose should be visible now. */
@@ -200,7 +223,7 @@ public abstract class HauntEntity extends Monster {
         return value * value * (3 - 2 * value);
     }
 
-    /** 1 when there is a ceiling right above, so the model has to stoop. */
+    /** 1 when there is a low ceiling or a doorway, so the model has to stoop. */
     public float hunch(float partialTick) {
         return Mth.lerp(partialTick, this.hunchOld, this.hunch);
     }
@@ -323,8 +346,12 @@ public abstract class HauntEntity extends Monster {
             this.startScare(target);
             return;
         }
-        if (this.tickCount % 8 == 0) this.chase(target);
-        this.clearWay(target);
+        // At once after a stop, otherwise it hesitates.
+        if (this.tickCount % 8 == 0 || this.actionTicks == 0) this.chase(target);
+        // Paths end one block early next to beds, slabs and corners. Do not stand there and wait.
+        if (sees && this.getNavigation().isDone() && this.distanceTo(target) < 6) {
+            this.getMoveControl().setWantedPosition(target.getX(), target.getY(), target.getZ(), this.huntSpeed());
+        }        this.clearWay(target);
         if (this.attackCooldown <= 0 && sees && this.isWithinMeleeAttackRange(target)) this.strike(target, 18);
     }
 
@@ -374,10 +401,16 @@ public abstract class HauntEntity extends Monster {
         return HauntConfig.BREAK_GLASS.get() && EventHooks.canEntityGrief(this.level(), this);
     }
 
+    /** The scan counts iron bars as windows, but nothing gets in there. */
+    protected boolean canEnter(WindowSpot spot) {
+        BlockState state = this.level().getBlockState(spot.center());
+        return state.getCollisionShape(this.level(), spot.center()).isEmpty() || (this.mayBreakGlass() && isBreakableGlass(state));
+    }
+
     private void chooseEntry(HomeLayout layout) {
         double best = Double.MAX_VALUE;
         for (WindowSpot spot : layout.windows()) {
-            if (spot.stand() == null || (spot.glass() && !this.mayBreakGlass()) || spot.drop() > this.maxClimb()) continue;
+            if (spot.stand() == null || !this.canEnter(spot) || spot.drop() > this.maxClimb()) continue;
             double distance = spot.stand().distSqr(this.blockPosition());
             if (distance < best) {
                 best = distance;
@@ -571,6 +604,12 @@ public abstract class HauntEntity extends Monster {
     @Override
     public boolean causeFallDamage(float distance, float multiplier, DamageSource source) {
         return false;
+    }
+
+    /** The hitbox is narrow because of doors. The visible body is wider, so hits next to it count too. */
+    @Override
+    public float getPickRadius() {
+        return 0.2F;
     }
 
     @Override

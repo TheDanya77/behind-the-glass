@@ -6,7 +6,7 @@ Player-facing description, commands and config: see `README.md`.
 
 ## Status
 
-`build` passes against the real game. The house scan, automatic home detection and `/behindtheglass debug` were checked on a headless game test server. The client has **never been started**, so models, particles, sounds and monsters are unchecked.
+`build` passes against the real game. The house scan, automatic home detection and `/behindtheglass debug` were checked on a headless game test server. All three monsters were also checked there walking through open and closed doors. The author has started the client, but "Test in game" is not finished.
 
 1. Done: the build compiles without errors.
 2. Then start the client and go through "Test in game" below.
@@ -70,7 +70,8 @@ Python needs numpy, pillow and scipy. The sound script also needs ffmpeg with li
 - **Use `Sight`, not `hasLineOfSight()`.** Vanilla treats glass as a wall.
 - **Monsters must not appear while a player is looking.** Check `Sight.spotObserved()` before every spawn. The bedside visitor is the only exception.
 - **Leave with `vanish()`**, not `discard()`, so the exit is hidden or animated.
-- **Hitboxes stay under 1 block wide and 2 blocks high**, so monsters fit through doors. The models are bigger and stoop indoors.
+- **Hitboxes stay at 0.6 wide and under 2 blocks high.** An open door leaves a gap that is off centre, and anything wider than 0.62 gets stuck on the panel. The models are bigger: they stoop (`HauntEntity.underLowCeiling()`), and `getPickRadius()` makes them easier to hit.
+- **The Knocker stops `ARM_REACH` in front of a closed door.** Its head is almost a block in front of its feet, so closer means through the wood.
 - **Models use 32 units per block**, not 16. `HauntRenderer.scale()` halves them.
 - **The face is far in front of the hitbox.** If you change a pose or the geometry, also check `facePosition()`, `scareDistance()` and `HauntDirector.leanSpot()`.
 - **Poses start from the rest pose.** `setupAnim` resets every part first. Fade actions with `blend(...)`, do not switch poses instantly.
@@ -82,7 +83,7 @@ Python needs numpy, pillow and scipy. The sound script also needs ffmpeg with li
 
 ## Adding things
 
-- **Sound:** `make_sounds.py`, `ModRegistry`, `sounds.json`, a subtitle in both language files.
+- **Sound:** `make_sounds.py` (add name prefixes at the end of the command to write only those sounds), `ModRegistry`, `sounds.json`, a subtitle in both language files.
 - **Event:** `HauntEvent`, a case in `HauntDirector.run()`, a weight in `pick()`. The debug command appears automatically.
 - **Monster:** `spec.py`, a palette in `build_models.py`, an entity and a model class, `ModRegistry`, `BehindTheGlassClient`, egg model, language files.
 - **Text:** always both `en_us.json` and `uk_ua.json`.

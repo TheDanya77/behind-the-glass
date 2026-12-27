@@ -16,15 +16,23 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Tall and thin. Looks in through windows and hates to be seen doing it.
- * When it hunts, it only moves while nobody looks. Staring too long makes it stop caring.
+ * When it hunts, a look stops it for a moment, then it creeps closer. Unseen it runs. Staring too long makes it stop caring.
  */
 public class TenantEntity extends HauntEntity {
     private static final int RAGE_AFTER = 160;
+    /** How long a look stops it. It gets this back as slowly as it was used up, so blinking does not hold it. */
+    private static final int FREEZE_TICKS = 18;
+    /** Narrower than the screen: something at the edge of the view does not stop it. */
+    private static final double LOOKED_AT = 0.8;
+    private static final int[] BREAK_IN_TAPS = {12, 36, 60};
+    private static final int BREAK_IN_AFTER = 85;
 
     private boolean attackAfter;
     private boolean insideHome;
     private boolean bedside;
     private int held;
+    private int frozen;
+    private boolean creeping;
     private int rage;
 
     public TenantEntity(EntityType<? extends TenantEntity> type, Level level) {
@@ -75,10 +83,12 @@ public class TenantEntity extends HauntEntity {
             return;
         }
         this.face(victim.getEyePosition(), 6);
-        if (this.life == 40 || this.life == 75 || this.life == 110) this.tap(ModRegistry.TAP_GLASS.get(), 1.0F + this.life / 110F);
-        if (this.life > 150) {
+        for (int time : BREAK_IN_TAPS) {
+            if (this.life == time) this.tap(ModRegistry.TAP_GLASS.get(), 1.0F + this.life / 60F);
+        }
+        if (this.life > BREAK_IN_AFTER) {
             this.attackAfter = false;
-            if (this.window.glass() && !this.mayBreakGlass()) this.startHunt();
+            if (!this.canEnter(this.window)) this.startHunt();
             else this.breakIn(this.window);
         }
     }
@@ -107,21 +117,29 @@ public class TenantEntity extends HauntEntity {
             super.tickHunt();
             return;
         }
-        boolean attacking = this.findTarget() != null;
-        if (attacking && Sight.observed(this, Sight.ON_SCREEN)) {
-            this.setAction(Action.FROZEN);
-            this.stopMoving();
+        this.creeping = this.findTarget() != null && Sight.observed(this, LOOKED_AT);
+        if (this.creeping) {
             if (++this.held > RAGE_AFTER) {
                 this.held = 0;
                 this.rage = 100;
                 this.playSound(ModRegistry.SCREECH.get(), 1.2F, 0.6F);
             }
-            // Bones crack while it waits.
-            if (this.held % 40 == 25) this.playSound(ModRegistry.BONE_CRACK.get(), 0.6F, 0.8F);
-            return;
+            // Bones crack with every slow step.
+            if (this.held % 25 == 20) this.playSound(ModRegistry.BONE_CRACK.get(), 0.8F, 0.8F);
+            if (this.frozen < FREEZE_TICKS) {
+                this.frozen++;
+                this.setAction(Action.FROZEN);
+                this.stopMoving();
+                return;
+            }
+        } else {
+            this.held = Math.max(0, this.held - 1);
+            this.frozen = Math.max(0, this.frozen - 1);
         }
         this.setAction(Action.HUNT);
         super.tickHunt();
+        // The path may be older than the look.
+        this.getNavigation().setSpeedModifier(this.huntSpeed());
     }
 
     @Override
@@ -132,14 +150,13 @@ public class TenantEntity extends HauntEntity {
     @Override
     public Vec3 facePosition() {
         if (this.getAction() == Action.GLASS) return this.faceAt(1.4, this.getLookHeight());
-        BlockPos above = BlockPos.containing(this.getX(), this.getY() + 2.3, this.getZ());
-        boolean stoops = !this.level().getBlockState(above).getCollisionShape(this.level(), above).isEmpty();
-        return stoops ? this.faceAt(1.3, 1.58) : this.faceAt(1.1, 2.7);
+        return this.underLowCeiling() ? this.faceAt(1.3, 1.58) : this.faceAt(1.1, 2.7);
     }
 
     @Override
     protected float huntSpeed() {
-        return this.rage > 0 ? 1.15F : 1.35F;
+        if (this.rage > 0) return 1.15F;
+        return this.creeping ? 0.68F : 1.35F;
     }
 
     @Override

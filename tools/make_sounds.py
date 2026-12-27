@@ -1,7 +1,10 @@
-"""Synthesizes every sound of the mod from scratch (numpy only, no samples) and encodes mono OGG."""
+"""Synthesizes every sound of the mod from scratch (numpy only, no samples) and encodes mono OGG.
+
+python make_sounds.py OUT [prefix ...]   With prefixes, only the matching sounds are written.
+"""
 import numpy as np,subprocess,sys,os,json
 from scipy.signal import butter,sosfilt,fftconvolve
-SR=44100; OUT=sys.argv[1]; os.makedirs(OUT,exist_ok=True); R=np.random.default_rng(66)
+SR=44100; OUT=sys.argv[1]; ONLY=tuple(sys.argv[2:]); os.makedirs(OUT,exist_ok=True); R=np.random.default_rng(66)
 T=lambda s:np.arange(int(SR*s))/SR
 noise=lambda n:R.standard_normal(n)
 def filt(x,lo=None,hi=None,o=2):
@@ -36,35 +39,18 @@ def formants(x,F,Q=9):
     return y[:n]
 dist=lambda x,g:np.tanh(x/np.abs(x).max()*g)
 def save(name,x,peak=.8):
+    if ONLY and not name.startswith(ONLY): return
     x=filt(np.asarray(x,float),lo=28); x/=np.abs(x).max()+1e-9; x*=peak; f=int(.004*SR); x[:f]*=np.linspace(0,1,f); x[-f*4:]*=np.linspace(1,0,f*4)
     p=subprocess.run(['ffmpeg','-y','-loglevel','error','-f','f32le','-ar',str(SR),'-ac','1','-i','-','-c:a','libvorbis','-q:a','5',f'{OUT}/{name}.ogg'],input=x.astype('<f4').tobytes()); assert p.returncode==0
     print(f'{name:18s}{len(x)/SR:5.2f}s  rms {20*np.log10(np.sqrt((x**2).mean())):6.1f} dB')
 
-def glass_tap(g=1.):
-    f=R.uniform(.94,1.06); return g*(modes([1850*f,2930*f,4310*f,6120*f],[.03,.022,.014,.008],[1,.7,.4,.25],.25)+.9*modes([210*f,340*f],[.03,.02],[1,.5],.25)+np.r_[noise(90)*.6,np.zeros(int(.25*SR)-90)])
-for v in range(3):
-    x=np.zeros(int(1.3*SR)); at=.02
-    for i in range([3,2,4][v]): add(x,glass_tap(R.uniform(.7,1)),at); at+=[.26,.42,.12][v]*R.uniform(.92,1.08)
-    save(f'tap_glass{v+1}',room(x,.35,.25),.7)
 def squeak():
     n=int(1.9*SR); f=smooth(n,7,1100,1900)+np.linspace(0,500,n); stick=(np.sin(2*np.pi*np.cumsum(smooth(n,5,35,80))/SR)>-.2)*1.; x=np.sin(2*np.pi*np.cumsum(f)/SR+2*np.sin(2*np.pi*np.cumsum(f*2.01)/SR))
     return filt(x*(.3+.7*filt(stick,hi=300))*smooth(n,8,.2,1),700,7000)*env(n,.15,.4)
 save('glass_squeak',room(squeak(),.4,.3),.5)
-def knock(f0,d,crack): return modes([f0,f0*1.62,f0*2.37,f0*3.9],[d,d*.7,d*.45,d*.2],[1,.8,.5,.3],.6)+crack*np.r_[filt(noise(int(.012*SR)),400,5000)*2,np.zeros(int(.6*SR)-int(.012*SR))]
-for v in range(2):
-    x=np.zeros(int(2.4*SR))
-    for t,g in zip([.02,[.62,.48][v],[1.24,1.35][v]],[1,.9,1]): add(x,knock(R.uniform(118,132),.07,.4),t,g)
-    save(f'knock_soft{v+1}',room(x,.7,.45,2200),.8)
-    x=np.zeros(int(2.*SR))
-    for t in ([.02,.36,.68],[.02,.3])[v]:
-        k=dist(knock(R.uniform(62,72),.13,1.1),3); add(x,k,t); rattle=filt(noise(int(.3*SR)),900,4200)*np.exp(-T(.3)/.06)*(np.sin(2*np.pi*31*T(.3))>.2); add(x,rattle,t+.02,.16)
-    save(f'knock_hard{v+1}',room(x,.8,.5,1800),.95)
 def step(f,d): return modes([f,f*1.9,f*3.1],[d,d*.6,d*.3],[1,.5,.25],.5)+np.r_[filt(noise(int(.06*SR))*np.exp(-T(.06)/.015),hi=900)*1.2,np.zeros(int(.5*SR)-int(.06*SR))]
 def creak(dur,a,b):
     n=int(dur*SR); r=np.linspace(a,b,n)*smooth(n,14,.8,1.25); p=np.diff(np.floor(np.cumsum(r)/SR),prepend=0); return filt(fftconvolve(p,modes([410,770,1290,2150],[.012,.009,.006,.004],[1,.8,.6,.4],.08))[:n],200,4000)*env(n,.05,.15)
-for v in range(3):
-    x=np.zeros(int(1.*SR)); add(x,step(R.uniform(58,74),.06),.01); c=creak(R.uniform(.3,.55),R.uniform(38,60),R.uniform(70,130)); add(x,c/np.abs(c).max(),.1,.3*(v!=1)); save(f'roof_steps{v+1}',room(filt(x,hi=1700),.5,.4,1200),.85)
-    x=np.zeros(int(.5*SR)); add(x,step(R.uniform(88,110),.03),.005,.8); g=filt(noise(int(.16*SR)),900,6000)*np.exp(-T(.16)/.04)*smooth(int(.16*SR),80,.1,1); add(x,g,.02,.5); save(f'footstep{v+1}',room(x,.25,.15),.6)
 for v in range(2):
     x=np.zeros(int(2.7*SR)); at=.05
     for i in range([3,4][v]):
@@ -119,3 +105,65 @@ t=T(.75); w=filt(noise(len(t)),200,3000)*np.sin(np.pi*(t/.75))**2; ph=np.sin(2*n
 x=np.zeros(int(.7*SR))
 for at,g,f in ((.01,1,52),(.23,.7,46)): tt=T(.22); add(x,np.sin(2*np.pi*(f*tt+1.1*(1-np.exp(-tt*50))/1))*np.exp(-tt/.055),at,g)
 save('heartbeat',filt(x,hi=220),.8)
+
+# ---- Things that hit wood, glass and gravel. Own seed, so changing them does not change the voices above.
+R=np.random.default_rng(1207)
+def burst(d,lo,hi,decay): n=int(d*SR); return filt(noise(n),lo,hi)*np.exp(-T(d)[:n]/decay)
+def loud(x,g): return np.tanh(x/np.abs(x).max()*g)/np.tanh(g)
+def knuckle(modes_,click,skin,dur=.4):
+    """Bone on a panel: the panel rings for a few hundredths, the knuckle only clicks."""
+    x=np.zeros(int(dur*SR)); f,d,a=zip(*modes_); j=R.uniform(.985,1.015,len(f)); x+=modes(np.array(f)*j,d,np.array(a)*R.uniform(.7,1.25,len(f)),dur)*np.minimum(1,T(dur)/.0008)
+    add(x,burst(.012,1200,5200,.0025),0,click); add(x,burst(.05,180,900,.010),0,skin); return x
+# Window: a dull thud of the whole pane in its frame, with a little loose glass on top.
+PANE=[(52,.030,.9),(104,.026,.9),(218,.022,1.),(262,.018,.7),(457,.016,.9),(690,.012,.5),(1480,.012,.07),(2350,.009,.05)]
+def pane(g):
+    x=knuckle(PANE,.10,.8); at=.014
+    for i in range(4): add(x,modes([R.uniform(1500,1900),R.uniform(2700,3400)],[.010,.007],[1,.6],.06),at,.07*.6**i); at+=R.uniform(.012,.022)
+    return g*x
+for v,times in enumerate([(0,.21,.44,.67),(0,.22,.43),(0,.24,.46,.66,.87)]):
+    x=np.zeros(int(1.5*SR))
+    for i,t in enumerate(times): add(x,pane([.85,.95,.8,1,.9][i]*R.uniform(.92,1.05)),.02+t*R.uniform(.98,1.02))
+    save(f'tap_glass{v+1}',room(loud(x,3.),.25,.16,2400),.95)
+# Wooden door: hollow panel, knuckles.
+DOOR=[(96,.045,.7),(172,.034,1.),(248,.028,.9),(371,.022,.95),(522,.017,.8),(760,.011,.55),(1130,.007,.28),(1720,.005,.16)]
+for v,times in enumerate([(0,.21,.42),(0,.20,.39,.60)]):
+    x=np.zeros(int(1.5*SR))
+    for i,t in enumerate(times): add(x,knuckle(DOOR,.55,.7)*[.9,.8,1,.95][i],.02+t*R.uniform(.98,1.02))
+    save(f'knock_soft{v+1}',room(loud(x,1.8),.4,.22,2600),.92)
+def latch(d=.35):
+    x=np.zeros(int(d*SR)); at=.0; g=1
+    while at<d-.08: add(x,modes([R.uniform(1700,2300),R.uniform(3000,3900),R.uniform(4600,5600)],[.012,.008,.005],[1,.7,.4],.07),at,g); at+=R.uniform(.018,.05); g*=.72
+    return x
+def fist(heavy):
+    x=np.zeros(int(.8*SR)); t=T(.5); add(x,np.sin(2*np.pi*(58*t+1.6*(1-np.exp(-t*45))))*np.exp(-t/.085),0,.6*heavy)
+    add(x,knuckle([(f*.82,d*1.7,a) for f,d,a in DOOR],1.2,2.6,.6),0,1.5); add(x,burst(.12,90,700,.03),0,1.2*heavy); add(x,latch(),.018,.16); return x
+for v,times in enumerate([(0,.27,.53),(0,.25,.52,.76)]):
+    x=np.zeros(int(1.9*SR))
+    for t in times: add(x,fist(.8)*R.uniform(.88,1.05),.02+t*R.uniform(.98,1.02))
+    save(f'knock_hard{v+1}',room(loud(x,3.6),.5,.28,2800),.97)
+def splinter(d):
+    x=np.zeros(int(d*SR)); at=0
+    while at<d-.05: f=R.uniform(500,2600); add(x,modes([f,f*1.7,f*2.9],[.006,.004,.002],[1,.7,.4],.04)+np.r_[noise(70)*.8,np.zeros(int(.04*SR)-70)],at,R.uniform(.2,1)*np.exp(-at/.12)); at+=R.exponential(.012)+.002
+    return x
+for v in range(3):
+    x=np.zeros(int(1.3*SR)); add(x,fist(.8),.004); add(x,knuckle([(f*1.1,d*1.6,a) for f,d,a in DOOR],1.6,2.4,.5),.004,1.1); add(x,splinter(.35),.010,[1.1,1.5,2.][v]); save(f'door_slam{v+1}',room(loud(x,3.2),.6,.3,2600),.97)
+# Heavy feet on gravel: a thump you feel, then hundreds of stones that move under it.
+def gravel(d,rate,peakat,fall):
+    n=int(d*SR); x=np.zeros(n+4000); at=0
+    while at<d:
+        k=(at/peakat)**.7 if at<peakat else np.exp(-(at-peakat)/fall); at+=R.exponential(1/(rate*max(k,.06)))
+        f=np.exp(R.uniform(np.log(700),np.log(6500))); m=int(R.uniform(.002,.011)*SR); g=R.pareto(2.6)*.35+.12; s=noise(m)*np.hanning(m); s=s*np.sin(2*np.pi*f*np.arange(m)/SR)+.5*s; add(x,s,at,min(g,1.6)*k*(1500/f)**.35)
+    return x[:n]
+def stomp(f,g):
+    t=T(.35); b=np.sin(2*np.pi*(f*t+1.1*(1-np.exp(-t*60))))*np.exp(-t/.06); return g*(b+.8*burst(.35,110,420,.035)/3)
+for v in range(5):
+    x=np.zeros(int(.85*SR)); roll=R.uniform(.13,.18)
+    add(x,stomp(R.uniform(66,78),.6),.004); a=gravel(.30,900,.018,.055); add(x,loud(a,5),.0,1.15); add(x,burst(.16,300,1500,.04),.0,.3)
+    add(x,stomp(R.uniform(80,94),.28),roll); b=gravel(.42,750,.05,.09); add(x,loud(b,5),roll-.03,.85)
+    save(f'footstep{v+1}',room(loud(filt(x,hi=9000),2.2),.18,.1,3000),.97)
+# Roof: the same weight on boards, heard from below.
+BOARD=[(92,.06,.7),(163,.05,.9),(248,.04,1.),(372,.03,.9),(590,.018,.6),(940,.010,.35)]
+for v in range(3):
+    x=np.zeros(int(1.1*SR)); add(x,stomp(R.uniform(60,72),.7),.004); add(x,knuckle(BOARD,.3,2.2,.6),.0,1.3); add(x,knuckle(BOARD,.08,.8,.6),R.uniform(.12,.16),.35)
+    if v!=1: c=creak(R.uniform(.35,.55),R.uniform(38,60),R.uniform(70,130)); add(x,c/np.abs(c).max(),.16,.28)
+    save(f'roof_steps{v+1}',room(loud(filt(x,hi=4000),3.4),.45,.3,2200),.97)

@@ -36,7 +36,7 @@ displayName="${mod_name}" #mandatory
 #displayURL="https://change.me.to.your.mods.homepage.example.invalid/" #optional
 
 # A file name (in the root of the mod JAR) containing a logo for display
-#logoFile="examplemod.png" #optional
+logoFile="behindtheglass_logo.png"
 
 # A text field displayed in the mod UI
 #credits="" #optional
@@ -47,6 +47,10 @@ authors="Danya"
 # The description text for the mod (multi line!) (#mandatory)
 description='''
 They learn where you live. Then they find the windows.
+
+Build a house, and something will notice. First there are steps on the roof and a tap on the glass. Then a face at the window. Then a knock at the door you use most.
+
+Three monsters stalk you before they attack: the Tenant, the Bent and the Knocker. Works in singleplayer and multiplayer.
 '''
 
 # The [[mixins]] block allows you to declare your mixin config to FML so that it gets loaded.

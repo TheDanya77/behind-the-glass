@@ -24,21 +24,23 @@ public final class ModRegistry {
     private static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, BehindTheGlass.MOD_ID);
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(BehindTheGlass.MOD_ID);
 
-    // Hitboxes stay under two blocks so all three fit through doors; the models are taller and stoop indoors.
+    // An open door leaves 13/16 of a block, off centre. Paths go through the middle, so anything wider than
+    // 0.62 hangs on the panel. The models are bigger: they stoop, and getPickRadius() makes them easier to hit.
     public static final DeferredHolder<EntityType<?>, EntityType<TenantEntity>> TENANT = ENTITIES.register("tenant",
-            () -> EntityType.Builder.of(TenantEntity::new, MobCategory.MONSTER).sized(0.7F, 1.95F).eyeHeight(1.8F)
+            () -> EntityType.Builder.of(TenantEntity::new, MobCategory.MONSTER).sized(0.6F, 1.95F).eyeHeight(1.8F)
                     .clientTrackingRange(10).updateInterval(1).build("tenant"));
     public static final DeferredHolder<EntityType<?>, EntityType<BentEntity>> BENT = ENTITIES.register("bent",
-            () -> EntityType.Builder.of(BentEntity::new, MobCategory.MONSTER).sized(0.95F, 0.95F).eyeHeight(0.6F)
+            () -> EntityType.Builder.of(BentEntity::new, MobCategory.MONSTER).sized(0.6F, 0.95F).eyeHeight(0.6F)
                     .clientTrackingRange(10).updateInterval(1).build("bent"));
     public static final DeferredHolder<EntityType<?>, EntityType<KnockerEntity>> KNOCKER = ENTITIES.register("knocker",
-            () -> EntityType.Builder.of(KnockerEntity::new, MobCategory.MONSTER).sized(0.95F, 1.95F).eyeHeight(1.6F)
+            () -> EntityType.Builder.of(KnockerEntity::new, MobCategory.MONSTER).sized(0.6F, 1.95F).eyeHeight(1.6F)
                     .clientTrackingRange(10).updateInterval(1).build("knocker"));
 
     public static final DeferredHolder<SoundEvent, SoundEvent> TAP_GLASS = sound("tap_glass");
     public static final DeferredHolder<SoundEvent, SoundEvent> GLASS_SQUEAK = sound("glass_squeak");
     public static final DeferredHolder<SoundEvent, SoundEvent> KNOCK_SOFT = sound("knock_soft");
     public static final DeferredHolder<SoundEvent, SoundEvent> KNOCK_HARD = sound("knock_hard");
+    public static final DeferredHolder<SoundEvent, SoundEvent> DOOR_SLAM = sound("door_slam");
     public static final DeferredHolder<SoundEvent, SoundEvent> ROOF_STEPS = sound("roof_steps");
     public static final DeferredHolder<SoundEvent, SoundEvent> SCRATCH = sound("scratch");
     public static final DeferredHolder<SoundEvent, SoundEvent> FOOTSTEP = sound("footstep");
