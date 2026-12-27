@@ -101,6 +101,34 @@
       "behindtheglass:scare_ripper"
     ]
   },
+  "mauler_step": {
+    "subtitle": "subtitles.behindtheglass.mauler_step",
+    "sounds": [
+      "behindtheglass:mauler_step1",
+      "behindtheglass:mauler_step2",
+      "behindtheglass:mauler_step3",
+      "behindtheglass:mauler_step4"
+    ]
+  },
+  "mauler_growl": {
+    "subtitle": "subtitles.behindtheglass.mauler_growl",
+    "sounds": [
+      "behindtheglass:mauler_growl1",
+      "behindtheglass:mauler_growl2"
+    ]
+  },
+  "mauler_howl": {
+    "subtitle": "subtitles.behindtheglass.mauler_howl",
+    "sounds": [
+      "behindtheglass:mauler_howl"
+    ]
+  },
+  "scare_mauler": {
+    "subtitle": "subtitles.behindtheglass.scare_mauler",
+    "sounds": [
+      "behindtheglass:scare_mauler"
+    ]
+  },
   "breath": {
     "subtitle": "subtitles.behindtheglass.breath",
     "sounds": [

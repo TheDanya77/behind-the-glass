@@ -6,7 +6,7 @@ Player-facing description, commands and config: see `README.md`.
 
 ## Status
 
-`build` passes against the real game. The house scan, automatic home detection and `/behindtheglass debug` were checked on a headless game test server. The Tenant, the Bent and the Knocker were also checked there walking through open and closed doors, the Ripper digging, climbing and dropping from ceilings, and the tree events. Nobody has seen the Ripper in the client yet. The author has started the client, but "Test in game" is not finished.
+`build` passes against the real game. The house scan, automatic home detection and `/behindtheglass debug` were checked on a headless game test server. The Tenant, the Bent and the Knocker were also checked there walking through open and closed doors, the Ripper and the Mauler digging, climbing and dropping from ceilings, the long jumps of the Mauler, and the tree events. Nobody has seen the Mauler in the client yet. The author has started the client, but "Test in game" is not finished.
 
 1. Done: the build compiles without errors.
 2. Then start the client and go through "Test in game" below.
@@ -49,7 +49,7 @@ Paths are relative to `src/main/java/dev/danya/behindtheglass/`.
 | `haunt/HauntCommands` | `/behindtheglass ...` debug commands |
 | `haunt/HouseDebug` | `/behindtheglass debug`: live view of the scan, with the reason for every ignored window or door |
 | `entity/HauntEntity` | Shared state machine: watch, vanish, hunt, break in, jumpscare |
-| `entity/TenantEntity`, `BentEntity`, `KnockerEntity`, `RipperEntity` | What is special about each monster. The Ripper replaces `pursue()` with its own digging and climbing |
+| `entity/TenantEntity`, `BentEntity`, `KnockerEntity`, `RipperEntity`, `MaulerEntity` | What is special about each monster. The Ripper replaces `pursue()` with its own digging and climbing. The Mauler extends it and adds long jumps |
 | `util/Sight` | Line of sight that goes through glass |
 | `net/` | `ScarePayload`, `DreadPayload` (server to client) |
 | `client/ScareClient` | Camera grab, shake, FOV, fog, heartbeat |
@@ -79,7 +79,7 @@ The author wants a new `mod_version` in `gradle.properties` with **every** chang
 - **Hitboxes stay at 0.6 wide and under 2 blocks high.** An open door leaves a gap that is off centre, and anything wider than 0.62 gets stuck on the panel. The models are bigger: they stoop (`HauntEntity.underLowCeiling()`), and `getPickRadius()` makes them easier to hit.
 - **The Knocker stops `ARM_REACH` in front of a closed door.** Its head is almost a block in front of its feet, so closer means through the wood.
 - **Real speed grows with the square of `MOVEMENT_SPEED` times `huntSpeed()`.** For 1.2 times faster, multiply by 1.1. The Knocker stays just below sprinting speed (5.6 blocks per second), so that running away works.
-- **The Ripper moves by setting its velocity**, not with navigation, except when the way on foot is short. `getSurface()` says what it holds on to, and gravity is off unless that is the floor. In its AI step `xo`, `yo`, `zo` already equal the position.
+- **The Ripper and the Mauler move by setting its velocity**, not with navigation, except when the way on foot is short. `getSurface()` says what it holds on to, and gravity is off unless that is the floor. In its AI step `xo`, `yo`, `zo` already equal the position.
 - **Models use 32 units per block**, not 16. `HauntRenderer.scale()` halves them.
 - **The face is far in front of the hitbox.** If you change a pose or the geometry, also check `facePosition()`, `scareDistance()` and `HauntDirector.leanSpot()`.
 - **Poses start from the rest pose.** `setupAnim` resets every part first. Fade actions with `blend(...)`, do not switch poses instantly.
@@ -104,7 +104,7 @@ Use a new world with cheats, survival mode, night. Monsters do not attack in cre
 2. `event watch_window` while looking away: the Tenant's face is at the glass, not inside the wall. It leaves when you stare.
 3. `event watch_upper` with an upstairs window: the Bent hangs upside down and its hands touch the wall.
 4. `phase 3`, then `event knock`: open the door, and the ribs open right at eye level.
-5. `event hunt_tenant`, `hunt_bent`, `hunt_knocker`: they get in through glass or doors, and none gets stuck. `hunt_ripper`: comes through the wall, its legs fold in the tunnel, and it turns smoothly onto walls and ceilings.
+5. `event hunt_tenant`, `hunt_bent`, `hunt_knocker`: they get in through glass or doors, and none gets stuck. `hunt_ripper`: comes through the wall, its legs fold in the tunnel, and it turns smoothly onto walls and ceilings. `hunt_mauler`: comes on four legs, stands up smoothly 30 blocks away, and never pauses after a jump.
 6. Near a forest, `event watch_trees_group`: up to four of them next to trees behind you. They leave one by one when you look at them.
 7. Join a dedicated server with two players: no crash on start, private sounds reach only one player.
 

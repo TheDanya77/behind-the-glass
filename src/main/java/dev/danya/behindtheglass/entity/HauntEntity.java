@@ -357,13 +357,17 @@ public abstract class HauntEntity extends Monster {
 
     /** One tick of getting closer. */
     protected void pursue(ServerPlayer target, boolean sees) {
-        // At once after a stop, otherwise it hesitates.
-        if (this.tickCount % 8 == 0 || this.actionTicks == 0) this.chase(target);
+        // At once after a stop, otherwise it hesitates. The first tick of an action is number 1.
+        if (this.tickCount % 8 == 0 || this.actionTicks <= 1) this.chase(target);
         // Paths end one block early next to beds, slabs and corners. Do not stand there and wait.
         if (sees && this.getNavigation().isDone() && this.distanceTo(target) < 6) {
             this.getMoveControl().setWantedPosition(target.getX(), target.getY(), target.getZ(), this.huntSpeed());
         }
         this.clearWay(target);
+    }
+
+    protected boolean hasScared() {
+        return this.scared;
     }
 
     protected void strike(ServerPlayer target, int cooldown) {

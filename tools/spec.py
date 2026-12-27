@@ -189,4 +189,57 @@ def ripper():
             if front: g.box(-1,-1,-7,2,2,7,'bone',g=-.1).box(-.5,-.4,-12,1,2,6,'nail',g=.05)
             else: g.box(-.5,-.6,-6,1,1,6,'skin',grime=1).box(-.5,-.5,-8,1,1,3,'nail',g=-.1)
     return root
-MODELS=dict(tenant=(tenant,256),bent=(bent,256),knocker=(knocker,256),ripper=(ripper,256))
+
+def tufts(p,pts,mat='fur',**k):
+    """Spikes of fur: (x, y, z, length, xrot, zrot). They point down before the rotation."""
+    for i,(x,y,z,l,a,b) in enumerate(pts):
+        t=p.part(f'{p.name}_tuft{i}',(x,y,z),(a,0,b)); t.box(-1.5,-1,-1,3,int(l*.6)+1,2,mat,**k).box(-.5,int(l*.6)-1,-.5,1,int(l*.5)+1,1,mat,**k)
+
+def mauler():
+    r=random.Random(53); root=P('root',(0,24,0))
+    pel=root.part('pelvis',(0,-49,3)); pel.box(-9,-6,-6,18,11,11,'fur').box(-7,3,-5,14,4,9,'fur')
+    for s,k in (('l',1),('r',-1)):
+        th=pel.part(f'thigh_{s}',(6.5*k,2,0),(-28,0,-7*k)); th.box(-5,-3,-6,10,17,12,'fur').box(-4,13,-5,8,9,9,'fur',light=1.)
+        tufts(th,[(4*k,9,2,8,24,-26*k),(3*k,15,3,7,30,-18*k)])
+        sh=th.part(f'shin_{s}',(0,20,0),(50,0,3*k)); sh.box(-3.5,-2,-4,7,12,8,'fur',light=1.).box(-3,9,-3,6,10,6,'fur')
+        tufts(sh,[(0,1,3,9,38,0),(2*k,6,3,7,30,-14*k)])
+        hk=sh.part(f'hock_{s}',(0,17,0),(-30,0,2*k)); hk.box(-2.5,-1,-2.5,5,12,5,'fur')
+        pw=hk.part(f'paw_{s}',(0,10,0),(8,0,2*k)); pw.box(-4.5,-1,-7,9,5,11,'fur')
+        for i in range(4):
+            t=(i-1.5)*2.4; pw.box(t-1,1,-10+abs(i-1.5)*.7,2,3,4,'fur',g=-.05).box(t-.5,2,-14+abs(i-1.5)*.7,1,2,5,'claw')
+    ab=pel.part('abdomen',(0,-3,0),(10,0,0)); ab.box(-8,-15,-5,16,16,10,'fur',light=.5).box(-6,-13,-6,5,5,2,'fur').box(1,-13,-6,5,5,2,'fur').box(-6,-7,-6,5,5,2,'fur').box(1,-7,-6,5,5,2,'fur')
+    ch=ab.part('chest',(0,-13,0),(18,0,0)); ch.box(-14,-22,-8,28,18,16,'fur').box(-11,-6,-7,22,7,13,'fur',light=.5)
+    ch.box(-12.5,-19,-10,12,11,3,'fur',light=1.).box(.5,-19,-10,12,11,3,'fur',light=1.).box(-13,-26,-4,26,7,13,'fur')
+    for s,k in ((1,1),(2,-1)): ch.box(12 if k>0 else -22,-26,-6,10,12,12,'fur',light=1.)
+    tufts(ch,[(x,-24+abs(x)*.25,7,r.randint(9,13),r.randint(48,70),-x*2.2) for x in (-15,-10,-5,0,5,10,15)]+[(x,-15,7,r.randint(8,11),r.randint(38,55),-x*1.6) for x in (-10,-3.5,3.5,10)]+[(19*k,-20,0,9,10,-52*k) for k in (1,-1)])
+    nk=ch.part('neck',(0,-22,-5),(24,0,0)); nk.box(-7,-8,-6,14,11,13,'fur')
+    tufts(nk,[(x,-6,6,r.randint(9,12),r.randint(50,75),-x*4) for x in (-6,-2,2,6)]+[(8*k,-4,0,9,14,-34*k) for k in (1,-1)])
+    hd=nk.part('head',(0,-7,-3),(-40,0,0)); hd.box(-6.5,-9,-9,13,11,13,'fur',light=.6).box(-7,-7.5,-10,14,3,4,'fur',light=1.)
+    hd.box(-3.5,-3.5,-18,7,5,10,'fur',light=1.).box(-4,-4.5,-12,8,3,4,'fur').box(-2,-4,-18.6,4,2,2,'void')
+    hd.box(-3,1,-17,6,1,12,'throat')
+    for x in (-5.4,1.4):
+        hd.box(x-.5,-5.4,-9.6,5,3,1,'void'); hd.box(x+.5,-5,-10,3,2,1,'redeye',g=.05)
+    for x in (-3.4,2.4): hd.box(x,1,-17.4,1,4,1,'teeth',g=.1)
+    teeth(hd,[-2.4,-1.2,.2,1.4],1,-17.6,2,r); teeth(hd,[],0,0,1,r)
+    for k in (1,-1):
+        for i in range(4): hd.box(2.6 if k>0 else -3.6,1,-15.4+i*2,1,1+(i%2),1,'teeth',g=-.05)
+    jw=hd.part('jaw',(0,1.5,-3),(14,0,0)); jw.box(-3,1,-13,6,2,13,'fur',light=.6).box(-2.5,.4,-12.5,5,1,11,'throat').box(-5,-2,-4,10,5,5,'fur')
+    for x in (-2.8,1.8): jw.box(x,-2,-13,1,3,1,'teeth',g=.05)
+    teeth(jw,[-1.6,-.5,.6],1,-13,2,r,up=True)
+    for k in (1,-1):
+        for i in range(3): jw.box(2 if k>0 else -3,-.4,-11+i*2.4,1,2,1,'teeth',g=-.1)
+    tufts(hd,[(6.4*k,-2,0,8,16,-24*k) for k in (1,-1)]+[(x,-8.5,2,7,95,-x*6) for x in (-4,0,4)])
+    for s,k in (('l',1),('r',-1)):
+        e=hd.part(f'ear_{s}',(5.4*k,-7,0),(-14,0,34*k)); e.box(-2.5,-7,-1,5,8,2,'fur').box(-1.5,-11,-1,3,5,2,'fur',g=-.1).box(-.5,-15,-.5,1,5,1,'fur').box(-1.5,-6,-1.4,3,6,1,'fur',red=.8)
+        ua=ch.part(f'arm_{s}',(19*k,-19,0),(-22,0,-21*k)); ua.box(-5,-3,-5,10,16,10,'fur',light=1.).box(-4,12,-4,8,11,8,'fur')
+        tufts(ua,[(4*k,6,2,9,22,-30*k),(3*k,14,3,8,26,-26*k)])
+        fa=ua.part(f'fore_{s}',(0,21,0),(-28,0,14*k)); fa.box(-5,-1,-5,10,13,10,'fur',light=1.).box(-4,11,-4,8,12,8,'fur',light=1.).box(-4.6 if k>0 else 3.6,6,-3,1,14,6,'fur',red=.9)
+        tufts(fa,[(5*k,1,2,11,20,-44*k),(5*k,7,2,10,20,-38*k),(4*k,13,2,9,18,-32*k),(0,2,5,10,44,0)])
+        h=fa.part(f'hand_{s}',(0,22,0),(6,0,4*k)); h.box(-4.5,-1,-3.5,9,8,7,'fur',light=1.)
+        for i in range(4):
+            t=i/3-.5; a=h.part(f'fg{i}_{s}',(t*7,6,-1),(-16,0,-t*30)); a.box(-1.5,-1,-1.5,3,8,3,'fur',light=1.)
+            b=a.part(f'cw{i}_{s}',(0,6.5,0),(26,0,0)); b.box(-1,-.5,-1,2,6,2,'claw')
+            d=b.part(f'ct{i}_{s}',(0,5,0),(30,0,0)); d.box(-.5,-.4,-.5,1,6,1,'claw',g=.1)
+        t=h.part(f'th_{s}',(-4*k,1,-2),(-26,0,42*k)); t.box(-1.5,-1,-1.5,3,6,3,'fur'); u=t.part(f'tc_{s}',(0,4.5,0),(18,0,-26*k)); u.box(-1,-.5,-1,2,5,2,'claw').box(-.5,4,-.5,1,3,1,'claw')
+    return root
+MODELS=dict(tenant=(tenant,256),bent=(bent,256),knocker=(knocker,256),ripper=(ripper,256),mauler=(mauler,256))

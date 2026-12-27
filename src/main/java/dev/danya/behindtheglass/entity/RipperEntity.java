@@ -146,7 +146,7 @@ public class RipperEntity extends HauntEntity {
 
     // ------------------------------------------------------------------ hunting
 
-    private boolean isSolid(BlockPos pos) {
+    protected boolean isSolid(BlockPos pos) {
         return !this.level().getBlockState(pos).getCollisionShape(this.level(), pos).isEmpty();
     }
 
@@ -165,13 +165,47 @@ public class RipperEntity extends HauntEntity {
         if (this.directTicks > 0) this.directTicks--;
         if (this.findTarget() == null) this.stopDigging();
         super.tickHunt();
-        if (this.getAction() == Action.HUNT && this.tickCount % STEP_TICKS == 0 && this.position().distanceToSqr(this.lastPos) > 0.09) {
+        if (this.getAction() == Action.HUNT && this.tickCount % this.stepTicks() == 0 && this.position().distanceToSqr(this.lastPos) > 0.09) {
             boolean floor = this.getSurface() == Direction.DOWN;
-            this.playSound(ModRegistry.RIPPER_STEP.get(), 1.8F, (floor ? 0.9F : 1.15F) + this.random.nextFloat() * 0.2F);
-            if (!floor && this.tickCount % (STEP_TICKS * 2) == 0) this.playSound(ModRegistry.SKITTER.get(), 1.4F, 1.0F);
+            this.playMovingSound(floor);
         }
-        if (this.tickCount % STEP_TICKS == 0) this.lastPos = this.position();
-        if (this.tickCount % 110 == 0) this.playSound(ModRegistry.RIPPER_CALL.get(), 1.8F, 0.9F + this.random.nextFloat() * 0.2F);
+        if (this.tickCount % this.stepTicks() == 0) this.lastPos = this.position();
+        if (this.tickCount % 110 == 0) this.playSound(this.callSound(), this.callVolume(), 0.9F + this.random.nextFloat() * 0.2F);
+    }
+
+    protected int stepTicks() {
+        return STEP_TICKS;
+    }
+
+    protected void playMovingSound(boolean floor) {
+        this.playSound(ModRegistry.RIPPER_STEP.get(), 1.8F, (floor ? 0.9F : 1.15F) + this.random.nextFloat() * 0.2F);
+        if (!floor && this.tickCount % (STEP_TICKS * 2) == 0) this.playSound(ModRegistry.SKITTER.get(), 1.4F, 1.0F);
+    }
+
+    protected float callVolume() {
+        return 1.8F;
+    }
+
+    protected SoundEvent callSound() {
+        return ModRegistry.RIPPER_CALL.get();
+    }
+
+    /** Blocks per tick in a straight line. */
+    protected double crawlSpeed() {
+        return CRAWL_SPEED;
+    }
+
+    protected double climbSpeed() {
+        return CLIMB_SPEED;
+    }
+
+    /** More blocks to take out together with the ones in the way. On the ground the hole is at least as high as a door. */
+    protected void widen(List<BlockPos> blocks, Direction ahead) {
+        this.addDiggable(blocks, this.blockPosition().relative(ahead).above());
+    }
+
+    protected void addDiggable(List<BlockPos> blocks, BlockPos pos) {
+        if (!blocks.contains(pos) && this.isSolid(pos) && this.isDiggable(pos)) blocks.add(pos);
     }
 
     @Override
@@ -214,7 +248,7 @@ public class RipperEntity extends HauntEntity {
                 this.getNavigation().stop();
                 this.hold(Direction.UP);
                 this.playSound(ModRegistry.BONE_CRACK.get(), 1.5F, 0.6F);
-            } else if (this.directTicks <= 0 && (this.tickCount % 8 == 0 || this.actionTicks == 0)) {
+            } else if (this.directTicks <= 0 && (this.tickCount % 8 == 0 || this.actionTicks <= 1)) {
                 this.walking = this.walk(target, delta.length());
             }
         }
@@ -250,21 +284,17 @@ public class RipperEntity extends HauntEntity {
 
     private void advance(Direction ahead, List<BlockPos> wall, Vec3 delta, double flat) {
         if (!wall.isEmpty() && (this.horizontalCollision || this.getSurface() != Direction.DOWN)) {
-            // On the ground it also takes the block above, so that the hole is as high as a door.
-            if (this.getSurface() == Direction.DOWN) {
-                BlockPos above = this.blockPosition().relative(ahead).above();
-                if (!wall.contains(above) && this.isSolid(above) && this.isDiggable(above)) wall.add(above);
-            }
+            if (this.getSurface() == Direction.DOWN) this.widen(wall, ahead);
             this.dig(wall);
             return;
         }
         if (this.getSurface() != Direction.DOWN) this.letGo();
         double y = this.getDeltaMovement().y;
-        Vec3 move = flat < 0.05 ? Vec3.ZERO : new Vec3(delta.x / flat, 0, delta.z / flat).scale(Math.min(flat, CRAWL_SPEED));
+        Vec3 move = flat < 0.05 ? Vec3.ZERO : new Vec3(delta.x / flat, 0, delta.z / flat).scale(Math.min(flat, this.crawlSpeed()));
         if (this.horizontalCollision) {
             // Caught on a corner: along one axis, in the middle of the tunnel.
             Vec3 center = Vec3.atBottomCenterOf(this.blockPosition()).subtract(this.position());
-            move = Vec3.atLowerCornerOf(ahead.getNormal()).scale(CRAWL_SPEED).add(ahead.getAxis() == Direction.Axis.X ? 0 : center.x * 0.5, 0, ahead.getAxis() == Direction.Axis.Z ? 0 : center.z * 0.5);
+            move = Vec3.atLowerCornerOf(ahead.getNormal()).scale(this.crawlSpeed()).add(ahead.getAxis() == Direction.Axis.X ? 0 : center.x * 0.5, 0, ahead.getAxis() == Direction.Axis.Z ? 0 : center.z * 0.5);
         }
         this.setDeltaMovement(move.x, y, move.z);
         this.turn(move);
@@ -276,7 +306,7 @@ public class RipperEntity extends HauntEntity {
             if (wall.isEmpty() && flat > 1.2) {
                 // Hanging from the ceiling, not below the player yet.
                 this.hold(Direction.UP);
-                this.setDeltaMovement(delta.x / flat * CRAWL_SPEED, 0.1, delta.z / flat * CRAWL_SPEED);
+                this.setDeltaMovement(delta.x / flat * this.crawlSpeed(), 0.1, delta.z / flat * this.crawlSpeed());
                 this.turn(delta);
                 return;
             }
@@ -294,7 +324,7 @@ public class RipperEntity extends HauntEntity {
             this.airTicks = 0;
             this.hold(ahead);
             Vec3 push = Vec3.atLowerCornerOf(ahead.getNormal()).scale(0.1);
-            this.setDeltaMovement(push.x, CLIMB_SPEED, push.z);
+            this.setDeltaMovement(push.x, this.climbSpeed(), push.z);
             this.turn(push);
             return;
         }
@@ -302,7 +332,7 @@ public class RipperEntity extends HauntEntity {
         boolean support = !this.solidIn(this.getBoundingBox().inflate(0.4, 0, 0.4)).isEmpty();
         if (support && this.getSurface() != Direction.DOWN) {
             this.airTicks = 0;
-            this.setDeltaMovement(0, CLIMB_SPEED, 0);
+            this.setDeltaMovement(0, this.climbSpeed(), 0);
         } else if (this.getSurface() == Direction.UP && ++this.airTicks < 16) {
             this.setDeltaMovement(0, LEAP_SPEED, 0);
         } else if (this.onGround() && this.ceilingAbove(this.position()) > 0) {
@@ -310,7 +340,7 @@ public class RipperEntity extends HauntEntity {
             this.hold(Direction.UP);
         } else {
             this.letGo();
-            if (flat > 0.05) this.setDeltaMovement(delta.x / flat * Math.min(flat, CRAWL_SPEED), this.getDeltaMovement().y, delta.z / flat * Math.min(flat, CRAWL_SPEED));
+            if (flat > 0.05) this.setDeltaMovement(delta.x / flat * Math.min(flat, this.crawlSpeed()), this.getDeltaMovement().y, delta.z / flat * Math.min(flat, this.crawlSpeed()));
         }
     }
 
@@ -343,7 +373,7 @@ public class RipperEntity extends HauntEntity {
 
     private boolean canAmbush(ServerPlayer target, Vec3 delta) {
         double flat = delta.horizontalDistance();
-        return flat > 5 && flat < 16 && Math.abs(delta.y) < 1.5 && this.ceilingAbove(this.position()) > 2 && this.ceilingAbove(target.position()) > 2;
+        return flat > 5 && flat < 16 && Math.abs(delta.y) < 1.5 && this.ceilingAbove(this.position()) > this.getBbHeight() + 1.1 && this.ceilingAbove(target.position()) > 2;
     }
 
     /** Along the ceiling until it is above the player. Then it lets go. */
@@ -355,12 +385,12 @@ public class RipperEntity extends HauntEntity {
             this.letGo();
             return;
         }
-        double speed = touching ? CRAWL_SPEED : 0.1;
+        double speed = touching ? this.crawlSpeed() : 0.1;
         this.setDeltaMovement(delta.x / flat * speed, touching ? 0.1 : LEAP_SPEED, delta.z / flat * speed);
         this.turn(delta);
     }
 
-    private void turn(Vec3 direction) {
+    protected void turn(Vec3 direction) {
         if (direction.horizontalDistanceSqr() < 0.0001) return;
         float yaw = (float) (Mth.atan2(direction.z, direction.x) * Mth.RAD_TO_DEG) - 90;
         this.setYRot(Mth.approachDegrees(this.getYRot(), yaw, 30));

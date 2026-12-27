@@ -26,6 +26,7 @@ To test without installing: `./gradlew runClient`.
 | **The Bent** | Hangs upside down at upper windows. | Screeches, then charges very fast. | Step aside. If it hits a wall, it is stunned for 2 seconds. |
 | **The Knocker** | Knocks at the door you use most. | Strong, almost as fast as you sprint. Beats wooden doors down. | Do not open. If the door breaks, sprint. |
 | **The Ripper** | Next to a tree, like all of them. | Goes straight at you: digs through any block except bedrock, climbs walls, drops from the ceiling. | Walls only slow it down, obsidian the most. Do not hide, run: you sprint a little faster. |
+| **The Mauler** | Next to a tree, over three blocks tall, with glowing red eyes. | Comes running on all fours and stands up on two legs 30 blocks away. More than twice as fast as you. Jumps up to 34 blocks. Digs holes three blocks wide, climbs walls and ceilings. | You cannot outrun it. It crouches before a jump: step aside. It turns around at once, so do not stop moving. |
 
 ## Phases
 
@@ -34,7 +35,7 @@ The phase goes up every 2 nights (`nightsPerPhase` in the config).
 1. **Signs:** steps on the roof, taps on glass, a figure far away, somebody next to a tree.
 2. **Watching:** something at the windows, up to four of them between the trees, breathing behind you, knocks with nobody there.
 3. **Knocking:** the Knocker comes, you may wake up at night, rare attacks.
-4. **Attacks:** they come inside. After an attack it gets quieter for a while.
+4. **Attacks:** they come inside, and the Mauler hunts. After an attack it gets quieter for a while.
 
 Some sounds are sent to one player only. In multiplayer your friends may honestly hear nothing.
 
@@ -59,7 +60,7 @@ Stand inside your house, under a roof.
 | `/behindtheglass event watch_upper` | The Bent at an upper window |
 | `/behindtheglass event watch_trees` | One of them next to a tree behind you. `watch_trees_group`: up to four. Needs trees 14 to 32 blocks away |
 | `/behindtheglass event knock` | Knocking (with a monster from phase 3) |
-| `/behindtheglass event hunt_tenant` | Attack. Also `hunt_bent`, `hunt_knocker`, `hunt_ripper` |
+| `/behindtheglass event hunt_tenant` | Attack. Also `hunt_bent`, `hunt_knocker`, `hunt_ripper`, `hunt_mauler` |
 | `/behindtheglass phase 4` | Fixes the phase. `phase auto` returns to normal |
 | `/behindtheglass wake` | The visitor next to your bed |
 | `/behindtheglass clear` | Removes all monsters nearby |
@@ -70,7 +71,7 @@ Monsters do not attack in creative mode, and nothing happens on Peaceful.
 
 `config/behindtheglass-common.toml`, or Mods → Behind the Glass → Config.
 Breaking windows, doors and other blocks also respects the `mobGriefing` gamerule.
-`digBlocks = false` stops the Ripper from digging. **It really damages your house.** Broken blocks and the contents of chests drop as items.
+`digBlocks = false` stops the Ripper and the Mauler from digging. **It really damages your house.** Broken blocks and the contents of chests drop as items.
 `cameraScares = false` turns off camera movement in jumpscares.
 
 ## Where things are
@@ -89,6 +90,7 @@ All models and textures, and most sounds, were made for this mod. These sounds a
 | Footsteps | `audiopapkin-monster-footsteps-on-gravel-295850` ([Pixabay](https://pixabay.com/sound-effects/)) |
 | Tenant footsteps | Generated with [ElevenLabs](https://elevenlabs.io) |
 | Ripper footsteps | `hund-footsteps` (source unknown) |
+| Mauler footsteps | `mauler-footstep` (source unknown) |
 | Knocker jumpscare | `freesound_community-monster-scream-death-101123` |
 | Tenant jumpscare | `entity-scream-horror` |
 | Door knocks | "Door Knock Sound Effect", [Soundspace Sound Effects](https://www.youtube.com/shorts/iuYS5eQF0zM) |

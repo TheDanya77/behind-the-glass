@@ -6,6 +6,8 @@ import dev.danya.behindtheglass.client.model.BentGeometry;
 import dev.danya.behindtheglass.client.model.BentModel;
 import dev.danya.behindtheglass.client.model.KnockerGeometry;
 import dev.danya.behindtheglass.client.model.KnockerModel;
+import dev.danya.behindtheglass.client.model.MaulerGeometry;
+import dev.danya.behindtheglass.client.model.MaulerModel;
 import dev.danya.behindtheglass.client.model.RipperGeometry;
 import dev.danya.behindtheglass.client.model.RipperModel;
 import dev.danya.behindtheglass.client.model.TenantGeometry;
@@ -27,6 +29,7 @@ public class BehindTheGlassClient {
     private static final ModelLayerLocation BENT = new ModelLayerLocation(BehindTheGlass.id("bent"), "main");
     private static final ModelLayerLocation KNOCKER = new ModelLayerLocation(BehindTheGlass.id("knocker"), "main");
     private static final ModelLayerLocation RIPPER = new ModelLayerLocation(BehindTheGlass.id("ripper"), "main");
+    private static final ModelLayerLocation MAULER = new ModelLayerLocation(BehindTheGlass.id("mauler"), "main");
 
     public BehindTheGlassClient(IEventBus modBus, ModContainer container) {
         modBus.addListener(BehindTheGlassClient::layers);
@@ -40,6 +43,7 @@ public class BehindTheGlassClient {
         event.registerLayerDefinition(BENT, BentGeometry::create);
         event.registerLayerDefinition(KNOCKER, KnockerGeometry::create);
         event.registerLayerDefinition(RIPPER, RipperGeometry::create);
+        event.registerLayerDefinition(MAULER, MaulerGeometry::create);
     }
 
     private static void renderers(EntityRenderersEvent.RegisterRenderers event) {
@@ -47,5 +51,6 @@ public class BehindTheGlassClient {
         event.registerEntityRenderer(ModRegistry.BENT.get(), context -> new HauntRenderer<>(context, new BentModel(context.bakeLayer(BENT)), "bent", 0.8F));
         event.registerEntityRenderer(ModRegistry.KNOCKER.get(), context -> new HauntRenderer<>(context, new KnockerModel(context.bakeLayer(KNOCKER)), "knocker", 0.9F));
         event.registerEntityRenderer(ModRegistry.RIPPER.get(), context -> new HauntRenderer<>(context, new RipperModel(context.bakeLayer(RIPPER)), "ripper", 0.8F));
+        event.registerEntityRenderer(ModRegistry.MAULER.get(), context -> new HauntRenderer<>(context, new MaulerModel(context.bakeLayer(MAULER)), "mauler", 1.0F));
     }
 }

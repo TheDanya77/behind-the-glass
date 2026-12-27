@@ -6,7 +6,7 @@ import numpy as np,subprocess,sys,os,json
 from scipy.signal import butter,sosfilt,fftconvolve
 SR=44100; OUT=sys.argv[1]; ONLY=tuple(sys.argv[2:]);
 # Recorded sounds from import_sounds.py. Written here only when they are named on the command line.
-IMPORTED=('footstep','tenant_step','ripper_step','knock_','tap_glass','scare_tenant','scare_knocker'); os.makedirs(OUT,exist_ok=True); R=np.random.default_rng(66)
+IMPORTED=('footstep','tenant_step','ripper_step','mauler_step','knock_','tap_glass','scare_tenant','scare_knocker'); os.makedirs(OUT,exist_ok=True); R=np.random.default_rng(66)
 T=lambda s:np.arange(int(SR*s))/SR
 noise=lambda n:R.standard_normal(n)
 def filt(x,lo=None,hi=None,o=2):
@@ -193,3 +193,17 @@ for v in range(2): # jaws of bone that click faster and faster, over a throat wi
     y=formants(glottal(np.interp(np.linspace(0,1,n),[0,.6,1],[60,88,48])*(1+.08*smooth(n,13,-1,1)),n,.2,.7)+.5*noise(n),[(420,620,1),(1100,1500,.9),(2700,3000,.6)],6); add(x,loud(y,3)*np.linspace(.15,1,n)*env(n,.2,.3),0,.45); save(f'ripper_call{v+1}',room(loud(x,1.8),.8,.4,3200),.9)
 v1=scream(1.5,210,430,150,.22,.85,[(850,1100,1),(1800,2100,1),(3200,3400,.9)],1.1,6); v2=scream(1.5,900,1640,800,.16,.5,HI,.8,4)
 x=scare(v1+.7*v2,740,.4); add(x,loud(nails(.7,45),3),.0,.35); save('scare_ripper',x,.9)
+
+# ---- The Mauler. Own seed again.
+R=np.random.default_rng(4111)
+for v in range(4): # four paws of something very heavy: ground, claws, loose earth
+    x=np.zeros(int(.8*SR)); at=.004
+    for i in range(2): add(x,stomp(R.uniform(48,60),1.),at,[1,.75][i]); add(x,burst(.2,160,900,.035),at,1.3); g=gravel(.2,700,.015,.05); add(x,loud(g,4),at,.55); c=nails(R.uniform(.05,.08),R.uniform(60,110)); add(x,c/np.abs(c).max(),at+.01,.45); at+=R.uniform(.085,.12)
+    save(f'mauler_step{v+1}',room(loud(filt(x,lo=60),3.6),.4,.2,2600),.97)
+LOW=[(230,300,1),(520,640,1),(1250,1100,.6),(2600,2500,.3)]
+for v in range(2):
+    d=[1.5,1.9][v]; n=int(d*SR); k=np.linspace(0,1,n); f=np.interp(k,[0,.35,1],[48,74,44])*(1+.09*smooth(n,11,-1,1)); x=glottal(f,n,.2,.75)+.5*glottal(f*1.503,n,.2,.6)+.35*noise(n)*(.3+.7*np.abs(np.sin(np.pi*np.cumsum(f/2)/SR))); save(f'mauler_growl{v+1}',loud(room(loud(formants(x,LOW,5),6)*env(n,.08,.5),.6,.3,2800),2.5),.97)
+# The howl: starts as a voice, climbs, breaks, falls. Long and far away.
+d=3.6; n=int(d*SR); k=np.linspace(0,1,n); f=np.interp(k,[0,.16,.3,.62,.82,1],[150,310,418,402,330,190])*(1+.012*np.sin(2*np.pi*5.1*T(d)[:n])*np.clip(k*3-.6,0,1)+.02*smooth(n,6,-1,1))
+x=glottal(f,n,.05,.25)+.45*glottal(f*.5,n,.12,.5)+.22*noise(n); y=formants(x,[(420,700,1),(900,1050,.9),(2500,2600,.35)],6); save('mauler_howl',loud(room(loud(y,3.5)*env(n,.25,1.1),2.2,.75,2400),2.5),.97)
+v1=scream(1.6,95,190,60,.24,.85,[(420,600,1),(1000,1200,1),(2400,2600,.7)],.9,6); v2=scream(1.6,240,520,160,.2,.7,[(700,950,1),(1600,1900,1),(3100,3300,.7)],.9,5); x=scare(v1+.8*v2,392,.3); add(x,stomp(46,1.2),0,.6); save('scare_mauler',loud(x,2.2),.97)

@@ -2,6 +2,7 @@ package dev.danya.behindtheglass;
 
 import dev.danya.behindtheglass.entity.BentEntity;
 import dev.danya.behindtheglass.entity.KnockerEntity;
+import dev.danya.behindtheglass.entity.MaulerEntity;
 import dev.danya.behindtheglass.entity.RipperEntity;
 import dev.danya.behindtheglass.entity.TenantEntity;
 import net.minecraft.core.registries.Registries;
@@ -39,6 +40,9 @@ public final class ModRegistry {
     public static final DeferredHolder<EntityType<?>, EntityType<RipperEntity>> RIPPER = ENTITIES.register("ripper",
             () -> EntityType.Builder.of(RipperEntity::new, MobCategory.MONSTER).sized(0.6F, 0.95F).eyeHeight(0.6F)
                     .clientTrackingRange(10).updateInterval(1).build("ripper"));
+    public static final DeferredHolder<EntityType<?>, EntityType<MaulerEntity>> MAULER = ENTITIES.register("mauler",
+            () -> EntityType.Builder.<MaulerEntity>of(MaulerEntity::new, MobCategory.MONSTER).sized(0.6F, 1.95F).eyeHeight(1.7F)
+                    .clientTrackingRange(10).updateInterval(1).build("mauler"));
 
     public static final DeferredHolder<SoundEvent, SoundEvent> TAP_GLASS = sound("tap_glass");
     public static final DeferredHolder<SoundEvent, SoundEvent> GLASS_SQUEAK = sound("glass_squeak");
@@ -52,6 +56,9 @@ public final class ModRegistry {
     public static final DeferredHolder<SoundEvent, SoundEvent> BENT_STEP = sound("bent_step");
     public static final DeferredHolder<SoundEvent, SoundEvent> RIPPER_STEP = sound("ripper_step");
     public static final DeferredHolder<SoundEvent, SoundEvent> RIPPER_CALL = sound("ripper_call");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MAULER_STEP = sound("mauler_step");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MAULER_GROWL = sound("mauler_growl");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MAULER_HOWL = sound("mauler_howl");
     public static final DeferredHolder<SoundEvent, SoundEvent> BREATH = sound("breath");
     public static final DeferredHolder<SoundEvent, SoundEvent> WHISPER = sound("whisper");
     public static final DeferredHolder<SoundEvent, SoundEvent> BONE_CRACK = sound("bone_crack");
@@ -63,6 +70,7 @@ public final class ModRegistry {
     public static final DeferredHolder<SoundEvent, SoundEvent> SCARE_BENT = sound("scare_bent");
     public static final DeferredHolder<SoundEvent, SoundEvent> SCARE_KNOCKER = sound("scare_knocker");
     public static final DeferredHolder<SoundEvent, SoundEvent> SCARE_RIPPER = sound("scare_ripper");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SCARE_MAULER = sound("scare_mauler");
     public static final DeferredHolder<SoundEvent, SoundEvent> STINGER = sound("stinger");
     public static final DeferredHolder<SoundEvent, SoundEvent> VANISH = sound("vanish");
     public static final DeferredHolder<SoundEvent, SoundEvent> HEARTBEAT = sound("heartbeat");
@@ -75,6 +83,8 @@ public final class ModRegistry {
             () -> new DeferredSpawnEggItem(KNOCKER, 0x6A6858, 0x55130F, new Item.Properties()));
     public static final DeferredItem<Item> RIPPER_EGG = ITEMS.register("ripper_spawn_egg",
             () -> new DeferredSpawnEggItem(RIPPER, 0x5D5654, 0x6E130E, new Item.Properties()));
+    public static final DeferredItem<Item> MAULER_EGG = ITEMS.register("mauler_spawn_egg",
+            () -> new DeferredSpawnEggItem(MAULER, 0x151517, 0xC81A14, new Item.Properties()));
 
     static {
         TABS.register("main", () -> CreativeModeTab.builder()
@@ -85,6 +95,7 @@ public final class ModRegistry {
                     out.accept(BENT_EGG.get());
                     out.accept(KNOCKER_EGG.get());
                     out.accept(RIPPER_EGG.get());
+                    out.accept(MAULER_EGG.get());
                 })
                 .build());
     }
@@ -106,6 +117,7 @@ public final class ModRegistry {
         event.put(BENT.get(), BentEntity.createAttributes().build());
         event.put(KNOCKER.get(), KnockerEntity.createAttributes().build());
         event.put(RIPPER.get(), RipperEntity.createAttributes().build());
+        event.put(MAULER.get(), MaulerEntity.createAttributes().build());
     }
 
     private ModRegistry() {}

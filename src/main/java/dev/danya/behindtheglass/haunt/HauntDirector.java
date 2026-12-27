@@ -57,10 +57,12 @@ public final class HauntDirector {
     private static final int TREE_SAMPLES = 700;
     private static final double TREE_MIN = 14;
     private static final double TREE_MAX = 32;
+    /** Far enough to hear it and see it come running on four legs. */
+    private static final double MAULER_DISTANCE = 44;
     /** Watchers stand at least this far apart. */
     private static final double TREE_GAP = 4;
-    /** The Ripper digs its way down, so it may also start far above. */
-    private static final int RIPPER_MAX_DEPTH = 45;
+    /** Those that dig get down by themselves, so they may also start far above. */
+    private static final int DIGGER_MAX_DEPTH = 45;
 
     public static void register(IEventBus bus) {
         bus.addListener(HauntDirector::onServerTick);
@@ -238,6 +240,7 @@ public final class HauntDirector {
             weights.put(HauntEvent.HUNT_TENANT, hunt);
             weights.put(HauntEvent.HUNT_BENT, hunt);
             weights.put(HauntEvent.HUNT_RIPPER, phase == 4 ? 7 : 1);
+            if (phase == 4) weights.put(HauntEvent.HUNT_MAULER, 6);
             if (inside) weights.put(HauntEvent.HUNT_KNOCKER, hunt);
         }
         weights.remove(haunt.lastEvent);
@@ -271,6 +274,7 @@ public final class HauntDirector {
             case HUNT_BENT -> huntFromDark(player, ModRegistry.BENT.get());
             case HUNT_KNOCKER -> knock(player, haunt, layout, true);
             case HUNT_RIPPER -> huntFromDark(player, ModRegistry.RIPPER.get());
+            case HUNT_MAULER -> huntFromDark(player, ModRegistry.MAULER.get());
         };
         if (done && event.isHunt()) {
             haunt.calmDown();
@@ -370,7 +374,7 @@ public final class HauntDirector {
     private static boolean watchTrees(ServerPlayer player, @Nullable HomeLayout layout, int count) {
         ServerLevel level = player.serverLevel();
         List<Vec3> spots = treeSpots(player, layout);
-        List<EntityType<? extends HauntEntity>> types = new ArrayList<>(List.of(ModRegistry.TENANT.get(), ModRegistry.BENT.get(), ModRegistry.KNOCKER.get(), ModRegistry.RIPPER.get()));
+        List<EntityType<? extends HauntEntity>> types = new ArrayList<>(List.of(ModRegistry.TENANT.get(), ModRegistry.BENT.get(), ModRegistry.KNOCKER.get(), ModRegistry.RIPPER.get(), ModRegistry.MAULER.get()));
         Collections.shuffle(types, new Random(player.getRandom().nextLong()));
         List<Vec3> chosen = new ArrayList<>();
         List<EntityType<? extends HauntEntity>> who = new ArrayList<>();
@@ -526,25 +530,35 @@ public final class HauntDirector {
     }
 
     private static boolean huntFromDark(ServerPlayer player, EntityType<? extends HauntEntity> type) {
+        double from = type == ModRegistry.MAULER.get() ? MAULER_DISTANCE : 18;
         ServerLevel level = player.serverLevel();
         RandomSource random = player.getRandom();
         for (int i = 0; i < 40; i++) {
             double angle = random.nextDouble() * Math.PI * 2;
-            double distance = 18 + random.nextDouble() * 12;
+            double distance = from + random.nextDouble() * 12;
             BlockPos column = BlockPos.containing(player.getX() + Math.cos(angle) * distance, player.getY(), player.getZ() + Math.sin(angle) * distance);
             if (!level.isLoaded(column)) continue;
             BlockPos surface = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column);
-            int maxDepth = type == ModRegistry.RIPPER.get() ? RIPPER_MAX_DEPTH : 10;
+            boolean digs = type == ModRegistry.RIPPER.get() || type == ModRegistry.MAULER.get();
+            int maxDepth = digs ? DIGGER_MAX_DEPTH : 10;
             BlockPos ground = level.canSeeSky(player.blockPosition()) || Math.abs(surface.getY() - player.getY()) < maxDepth ? surface : null;
             if (ground == null || !level.getFluidState(ground.below()).isEmpty()) continue;
             Vec3 pos = Vec3.atBottomCenterOf(ground);
             if (Sight.spotObserved(level, pos)) continue;
             HauntEntity monster = spawn(player, type, pos, player.position(), Action.HUNT);
             if (monster == null) return false;
-            whisperTo(player, (type == ModRegistry.BENT.get() ? ModRegistry.SCREECH : type == ModRegistry.RIPPER.get() ? ModRegistry.RIPPER_CALL : ModRegistry.STINGER).get(), pos.add(0, 1, 0), 2.0F, 0.7F);
+            boolean howls = type == ModRegistry.MAULER.get();
+            whisperTo(player, arrivalSound(type), pos.add(0, 1, 0), howls ? 8.0F : 2.0F, howls ? 1.0F : 0.7F);
             return true;
         }
         return false;
+    }
+
+    private static SoundEvent arrivalSound(EntityType<?> type) {
+        if (type == ModRegistry.BENT.get()) return ModRegistry.SCREECH.get();
+        if (type == ModRegistry.RIPPER.get()) return ModRegistry.RIPPER_CALL.get();
+        if (type == ModRegistry.MAULER.get()) return ModRegistry.MAULER_HOWL.get();
+        return ModRegistry.STINGER.get();
     }
 
     // ------------------------------------------------------------------ sleeping
