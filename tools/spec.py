@@ -1,0 +1,152 @@
+"""Model definitions. Units: 1/32 block, y down, -z = front, ground = y 0 inside 'root'."""
+import random
+class P:
+    def __init__(s,name,pivot,rot=(0,0,0),parent=None):
+        s.name,s.pivot,s.rot,s.cubes,s.kids=name,pivot,rot,[],[]
+        if parent: parent.kids.append(s)
+    def part(s,name,pivot,rot=(0,0,0)): return P(name,pivot,rot,s)
+    def box(s,x,y,z,w,h,d,mat='skin',g=0.0,**k): s.cubes.append(dict(o=(x,y,z),s=(w,h,d),mat=mat,g=g,**k)); return s
+
+def fingers(hand,side,n,l1,l2,y,spread,mat='skin',curl=(-6,-22),w=1,tag='f',palmw=5):
+    for i in range(n):
+        t=i/(n-1)-.5
+        ln=l1-abs(t+.1)*3
+        ln=int(round(ln))
+        a=hand.part(f'{tag}{i}_{side}',(t*(palmw-1),y,0),(curl[0],0,-t*spread))
+        a.box(-w/2,0,-w/2,w,ln,w,mat,grime=.75)
+        b=a.part(f'{tag}{i}b_{side}',(0,ln,0),(curl[1],0,0))
+        b.box(-w/2,-.3,-w/2,w,l2,w,mat,g=-.08,grime=1)
+        b.box(-w/2,l2-.6,-w/2,w,2,w,'nail',g=-.22)
+
+def hair(p,pts,rng,mat='hair'):
+    for x,y,z,l in pts:
+        p.box(x,y,z,1,int(l),1,mat,g=rng.choice([-.22,-.15,-.1,0]))
+
+def teeth(p,xs,y,z,h,rng,up=False,mat='teeth',jit=1):
+    for x in xs:
+        hh=max(1,h+rng.choice([-1,0,0,1])*jit)
+        p.box(x,y-(hh if up else 0),z+rng.uniform(-.2,.2),1,hh,1,mat,g=-.13)
+
+def tenant():
+    r=random.Random(5); root=P('root',(0,24,0))
+    pel=root.part('pelvis',(0,-43,2),(6,0,0))
+    pel.box(-5,-5,-3,10,6,6,'skin').box(-6.5,-5.5,-2,3,5,4,'skin',g=.1).box(3.5,-5.5,-2,3,5,4,'skin',g=.1)
+    for s,k in (('l',1),('r',-1)):
+        th=pel.part(f'thigh_{s}',(3.8*k,0,0),(-26,0,-3*k)); th.box(-2,-1,-2,4,23,4).box(-2.5,3,-2,5,9,4,'skin',g=-.1)
+        th.box(-2.5,20,-3,5,4,5,'skin',g=-.1)
+        sh=th.part(f'shin_{s}',(0,22,0),(38,0,0)); sh.box(-1.5,0,-1.5,3,23,3,'skin',grime=.5).box(-1,2,.6,3,9,2,'skin',g=-.1)
+        ft=sh.part(f'foot_{s}',(0,22,0),(-18,0,0)); ft.box(-2,-1,-6,4,2,8,'skin',grime=.9)
+        for i in range(4): ft.box(-2+i,0,-9+abs(i-1)*.6,1,1,4,'skin',g=-.1,grime=1)
+    ab=pel.part('abdomen',(0,-4,0),(12,0,0)); ab.box(-3.5,-14,-2,7,14,4,'skin',hollow=.6)
+    for i in range(4): ab.box(-1,-13+i*3.4,1.4,2,2,2,'bone',g=-.1)
+    ch=ab.part('chest',(0,-13,0),(16,0,0)); ch.box(-5,-19,-3,10,19,6,'gore',hollow=.5)
+    for i in range(6):
+        w=[15,15,14,13,12,10][i]; d=[9,9,9,8,8,7][i]
+        ch.box(-w/2,-18+i*3,-d/2,w,2,d,'skin',g=-.25,rib=1)
+    ch.box(-1,-18,-5.4,2,14,2,'bone')
+    for i in range(5): ch.box(-1,-17+i*3.4,3.6,2,2,3,'bone',g=-.1)
+    ch.box(-9,-21,-2.5,18,3,5,'skin').box(-7.5,-19,2.6,5,9,2,'skin',g=.05).box(2.5,-19,2.6,5,9,2,'skin',g=.05)
+    n1=ch.part('neck1',(0,-20,-.5),(32,0,0)); n1.box(-1.5,-10,-1.5,3,11,3).box(-2.2,-9,-2,1,10,1,'skin',g=-.1).box(1.2,-9,-2,1,10,1,'skin',g=-.1).box(-.5,-8,1.1,1,6,1,'bone',g=.1)
+    n2=n1.part('neck2',(0,-9.5,0),(14,0,0)); n2.box(-1.5,-9,-1.5,3,10,3,'skin',g=-.1).box(-.5,-8,1,1,6,1,'bone',g=.1)
+    hd=n2.part('head',(0,-8.5,0),(-80,12,0))
+    hd.box(-5,-15,-6,10,9,11,'skin',face='tenant_top').box(-5,-6,-6,10,3,10,'skin',face='tenant_mid',g=-.05)
+    hd.box(-5.5,-12.5,-6.8,11,2,3,'skin',g=-.1)                       # brow
+    hd.box(-5.4,-7.2,-6.6,2,3,5,'skin',g=-.1).box(3.4,-7.2,-6.6,2,3,5,'skin',g=-.1) # cheekbones
+    for x in (-4.2,1.2):
+        hd.box(x-.4,-11,-6.3,4,4,1,'void',g=-.05)
+        hd.box(x+(1.5 if x<0 else .7),-9.3,-6.5,1,1,1,'glint',g=-.14)
+    hd.box(-.5,-9,-6.4,1,2,1,'skin',g=0)
+    teeth(hd,[-4+i for i in range(8)],-3.2,-5.8,3,r)
+    hd.box(-4,-3.4,-5,8,2,7,'throat',g=-.1)
+    jw=hd.part('jaw',(0,-3,2),(24,0,0)); jw.box(-4.5,3,-8.4,9,2,9,'skin',grime=.25,face='chin').box(-4.5,-1,-5,1,4,5,'gore').box(3.5,-1,-5,1,4,5,'gore').box(-3.5,2,-7,7,1,7,'throat')
+    teeth(jw,[-4+i for i in range(8)],3.2,-8.2,2,r,up=True)
+    hl=hd.part('hair_l',(5,-13,-1),(0,0,-3)); hair(hl,[(-.3,-1,z,r.randint(15,27)) for z in (-4.2,-3,-1.6,-.4,1,2.3,3.6)],r)
+    hr=hd.part('hair_r',(-5,-13,-1),(0,0,3)); hair(hr,[(-.7,-1,z,r.randint(12,24)) for z in (-4.0,-2.2,-1,.4,1.8,3.2)],r)
+    hb=hd.part('hair_b',(0,-14,4.6),(6,0,0)); hair(hb,[(x,-1,r.uniform(-.2,.6),r.randint(16,30)) for x in (-5,-3.8,-2.6,-1.4,-.2,1,2.2,3.4,4.2)],r)
+    hb.box(-5.4,-1.6,-10.8,11,1,11,'hair',g=.05)
+    for s,k in (('l',1),('r',-1)):
+        ua=ch.part(f'arm_{s}',(9*k,-19,0),(-24,0,-7*k)); ua.box(-1.5,-1,-1.5,3,25,3).box(-2,-1.6,-2,4,4,4,'skin',g=.1).box(-1.5,20,-2,3,5,4,'skin',g=.2)
+        fa=ua.part(f'fore_{s}',(0,24,0),(-22,0,4*k)); fa.box(-1,0,-1.5,2,26,3,'skin',g=.2,grime=.5).box(-1.5,2,-1.5,3,9,3,'skin',g=.1)
+        h=fa.part(f'hand_{s}',(0,25.5,0),(8,90*k if 0 else 0,0)); h.box(-2.5,0,-1,5,6,2,'skin',grime=.8)
+        fingers(h,s,4,9,8,5.6,26)
+        t=h.part(f'thumb_{s}',(-2.4*k,1.5,-.5),(-20,0,38*k)); t.box(-.5,0,-.5,1,7,1,'skin',grime=.9).box(-.5,6.4,-.5,1,2,1,'nail',g=-.2)
+    return root
+
+def bent():
+    r=random.Random(11); root=P('root',(0,24,0))
+    b=root.part('body',(0,-21,0))
+    ch=b.part('chest',(0,0,0),(10,0,0)); ch.box(-5,-4,-18,10,8,19,'gore',hollow=.4)
+    for i in range(6):
+        w=[11,13,14,14,13,11][i]; h=[9,10,11,11,10,8][i]
+        ch.box(-w/2,-h/2-.6,-17.5+i*3,w,h,2,'skin',g=-.25,rib=1)
+    ch.box(-1,-6.6,-17,2,2,14,'bone')
+    for i in range(5): ch.box(-1,4,-16+i*3.6,2,3,2,'bone',g=-.1)
+    ch.box(-8,-3,-18.5,16,5,4,'skin')
+    ab=b.part('abdomen',(0,0,1),(-16,0,0)); ab.box(-3.5,-2,-1,7,5,14,'skin',hollow=.7)
+    for i in range(3): ab.box(-1,2.6,1+i*4,2,2,2,'bone',g=-.1)
+    pl=ab.part('pelvis',(0,0,12),(-8,0,0)); pl.box(-5,-3,0,10,6,7,'skin').box(-6.5,-4,1,3,6,4,'skin').box(3.5,-4,1,3,6,4,'skin')
+    n1=ch.part('neck1',(0,0,-17.5),(-2,0,0)); n1.box(-2,-2,-10,4,4,11,'skin').box(-.5,1.6,-9,1,1,8,'bone',g=.1)
+    n2=n1.part('neck2',(0,0,-9.5),(30,0,0)); n2.box(-1.5,-1.5,-9,3,3,10,'skin',g=.1).box(-2.3,-1,-8,1,1,8,'skin').box(1.3,-1,-8,1,1,8,'skin')
+    hd=n2.part('head',(0,0,-8.5),(-26,0,9))
+    hd.box(-5,-3,-9,10,8,10,'skin',face='bent').box(-4.5,4.4,-8.5,9,2,9,'skin')
+    hd.box(-5.4,2.6,-9.7,11,2,3,'skin',g=-.15)
+    for x in (-4.3,1.3):
+        hd.box(x-.5,-1.1,-9.3,4,4,1,'void',g=-.05); hd.box(x+(1.6 if x<0 else .4),.6,-9.45,1,1,1,'ember',g=-.12)
+    hd.box(-4.5,-3.6,-8.6,9,1,8,'throat')
+    teeth(hd,[-4.5+i for i in range(9)],-3,-9,3,r,up=True)
+    jw=hd.part('jaw',(0,-3,0),(-24,0,0)); jw.box(-5,-5,-9.4,10,2,10,'skin',face='chin',grime=.3).box(-4,-3.2,-8.4,8,1,8,'throat').box(-5,-3.4,-5,1,4,5,'gore').box(4,-3.4,-5,1,4,5,'gore')
+    teeth(jw,[-4.5+i for i in range(9)],-3.3,-9.2,3,r)
+    tg=jw.part('tongue',(0,-3,-6),(10,0,0)); tg.box(-1,-.6,-9,2,1,10,'throat',g=.1)
+    t2=tg.part('tongue2',(0,0,-8.6),(24,0,0)); t2.box(-1,-.6,-7,2,1,7,'throat',g=-.05)
+    hh=hd.part('hair',(0,5.4,-4),(0,0,0)); hair(hh,[(x,0,z,r.randint(5,13)) for x in (-4.6,-3.2,-1.6,0,1.6,3.4) for z in (-3.6,-.8,2.2)],r)
+    for nm,par,piv,z1,z2,yaw,fz in (('fl',ch,(6.5,-1,-16),-122,112,26,1),('fr',ch,(-6.5,-1,-16),122,-112,-26,1),('bl',pl,(5.5,-1,3),-126,118,-30,-1),('br',pl,(-5.5,-1,3),126,-118,30,-1)):
+        k=1 if nm[1]=='l' else -1
+        u=par.part(f'up_{nm}',piv,(0,yaw,z1)); u.box(-2,-1,-2,4,18,4,'skin',g=-.1).box(-2.5,14,-2.5,5,5,5,'skin',g=-.2)
+        f=u.part(f'lo_{nm}',(0,17,0),(0,0,z2)); f.box(-1.5,-1,-1.5,3,29,3,'skin',grime=.6).box(-2,3,-1.5,4,9,3,'skin',g=-.1)
+        h=f.part(f'hand_{nm}',(0,28,0),(0,0,10*k)); h.box(-2.5,-1,-3,5,2,6,'skin',grime=.9)
+        for i in range(4):
+            t=i/3-.5; g=h.part(f'fg{i}_{nm}',(t*4,0,-2.6*fz if fz>0 else -2.6),(14,-t*46,0)); g.box(-.5,-.6,-8,1,1,8,'skin',grime=1).box(-.5,-.5,-9.6,1,1,2,'nail',g=-.15)
+    return root
+
+def knocker():
+    r=random.Random(23); root=P('root',(0,24,0))
+    pl=root.part('pelvis',(0,-31,2),(0,0,0)); pl.box(-9,-5,-5,18,9,10,'skin')
+    for s,k in (('l',1),('r',-1)):
+        th=pl.part(f'thigh_{s}',(5.5*k,2,0),(-16,8*-k,-4*k)); th.box(-4,-1,-4,8,16,8,'skin')
+        sh=th.part(f'shin_{s}',(0,14,0),(24,0,3*k)); sh.box(-3,0,-3,6,16,6,'skin',grime=.5).box(-3.5,-2,-4.5,7,5,5,'skin')
+        ft=sh.part(f'foot_{s}',(0,14.6,0),(-8,0,0)); ft.box(-4,-1,-8,8,3,12,'skin',grime=.9)
+        for i in range(4): ft.box(-4+i*2.1,0,-10+i*.4*k,2,2,3,'skin',g=-.1,grime=1)
+    ch=pl.part('chest',(0,-4,0),(16,0,0))
+    ch.box(-9,-6,-6,18,7,12,'skin',hollow=.3)
+    ch.box(-12,-32,3,24,27,6,'skin',face='back').box(-13,-31,-6,3,26,11,'skin').box(10,-31,-6,3,26,11,'skin')
+    ch.box(-15,-37,-7,30,7,16,'skin').box(-10,-31,2,20,26,1,'throat',g=-.05).box(-10,-7,-5,20,1,8,'throat').box(-10,-31,-5,20,1,8,'throat')
+    for i in range(6): ch.box(-1.5,-35+i*5,8.4,3,3,3,'bone',g=-.1)
+    for i in range(5): # inner teeth rings
+        ch.box(-10,-28+i*5,-3,3,1,1,'teeth').box(7,-28+i*5,-3,3,1,1,'teeth').box(-10,-26+i*5,0,2,1,1,'teeth').box(8,-26+i*5,0,2,1,1,'teeth')
+    for s,k in (('l',1),('r',-1)):
+        d=ch.part(f'door_{s}',(12*k,-31,-6),(0,-7*k,0))
+        x0=-12 if k>0 else 0
+        d.box(x0,0,-.4,12,25,1,'gore',hollow=.2)
+        for i in range(6):
+            w=[11,12,12,12,11,9][i]; d.box((-w if k>0 else 0),1+i*4,-1.8,w,2,2,'skin',g=.1,rib=1)
+            d.box((-w-1.5 if k>0 else w-1),1.4+i*4,-1.7,3,1,1,'teeth')
+    inn=ch.part('inner',(0,-15,1),(0,0,0)); inn.box(-1.5,-2,0,3,14,3,'gore')
+    ih=inn.part('inner_head',(0,-2,-.5),(-12,0,-8)); ih.box(-4,-9,-4,8,8,7,'pale',face='inner').box(-3,-1.8,-3.7,6,1,5,'throat',g=.05)
+    for x in (-3.4,.4): ih.box(x-.2,-7,-4.35,3,4,1,'void',g=.15); ih.box(x+(1.3 if x<0 else .4),-5.1,-4.6,1,1,1,'glint',g=-.2)
+    teeth(ih,[-3+i for i in range(6)],-1.4,-4.2,1,r,jit=0)
+    ij=ih.part('inner_jaw',(0,-1,1),(18,0,0)); ij.box(-3.5,.6,-5,7,2,6,'pale',face='chin'); teeth(ij,[-3+i for i in range(6)],.8,-4.9,1,r,up=True,jit=0)
+    for s,k in (('l',1),('r',-1)):
+        a=inn.part(f'inner_arm_{s}',(3*k,4,0),(-70,-16*k,-24*k)); a.box(-.5,0,-.5,1,9,1,'pale').box(-1,8.6,-.5,2,2,1,'pale')
+        for i in range(3): a.box(-1.2+i*.9,10.4,-.5,1,3,1,'pale',g=-.25)
+    n=ch.part('neck',(0,-36,-3),(46,0,0)); n.box(-3.5,-8,-3,7,9,6,'skin')
+    hd=n.part('head',(0,-7,0),(4,0,13)); hd.box(-5,-11,-5,10,11,10,'skin',face='sewn').box(-5.5,-9.5,-5.6,11,2,3,'skin',g=-.2).box(-4,-1,-4.5,8,3,8,'skin',face='chin')
+    ar=ch.part('arm_r',(-15,-33,1),(-14,0,12)); ar.box(-7,-3,-4.5,8,20,9,'skin').box(-7.5,-4,-5,9,7,10,'skin',g=.1)
+    fr=ar.part('fore_r',(-3,16,0),(-30,0,-8)); fr.box(-4.5,0,-4.5,9,19,9,'skin',grime=.45).box(-5,-3,-3.5,10,6,9,'skin',g=-.1)
+    hr=fr.part('fist',(0,18,0),(-8,0,0)); hr.box(-6,0,-6,12,11,11,'skin',grime=.7,g=.05)
+    for i in range(4): hr.box(-6+i*3,8.6,-7,3,4,5,'raw',g=-.1).box(-6+i*3,3,-7.6,3,6,3,'skin',g=-.12,grime=.8)
+    hr.box(4.6,1,-5,3,7,4,'skin',grime=.8)
+    al=ch.part('arm_l',(15,-33,1),(-6,0,-10)); al.box(-1,-2,-2,4,27,4,'skin').box(-1.5,-3,-3,6,6,6,'skin')
+    fl=al.part('fore_l',(1,24,0),(-26,0,6)); fl.box(-1.5,0,-1.5,3,24,3,'skin',grime=.5).box(-2,-1.5,-2,4,4,4,'skin')
+    hl=fl.part('hand_l',(0,23.5,0),(4,0,0)); hl.box(-3,0,-1,6,6,2,'skin',grime=.8); fingers(hl,'l',4,8,7,5.6,30,tag='kf',palmw=6)
+    return root
+MODELS=dict(tenant=(tenant,256),bent=(bent,256),knocker=(knocker,256))

@@ -1,0 +1,31 @@
+package dev.danya.behindtheglass.entity;
+
+/** What a monster is doing. Synced to clients, where every action has its own pose. */
+public enum Action {
+    /** Just stands and stares. */
+    STAND,
+    /** Hands on the window, looking in. */
+    GLASS,
+    /** Hangs upside down on the outside wall. */
+    CLING,
+    /** Knocks on a door. */
+    KNOCK,
+    /** Noticed: gone in half a second. */
+    VANISH,
+    HUNT,
+    /** The Tenant stops when somebody looks at it. */
+    FROZEN,
+    WINDUP,
+    CHARGE,
+    STUNNED,
+    /** Crawls through a window. */
+    SQUEEZE,
+    /** Jumpscare, right in front of the player. */
+    SCARE;
+
+    public static final Action[] ALL = values();
+
+    public boolean isHunting() {
+        return this.ordinal() >= HUNT.ordinal();
+    }
+}

@@ -1,0 +1,606 @@
+package dev.danya.behindtheglass.entity;
+
+import dev.danya.behindtheglass.HauntConfig;
+import dev.danya.behindtheglass.ModRegistry;
+import dev.danya.behindtheglass.haunt.HauntDirector;
+import dev.danya.behindtheglass.home.DoorSpot;
+import dev.danya.behindtheglass.home.HomeLayout;
+import dev.danya.behindtheglass.home.HomeScanner;
+import dev.danya.behindtheglass.home.WindowSpot;
+import dev.danya.behindtheglass.net.ScarePayload;
+import dev.danya.behindtheglass.util.Sight;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.util.Mth;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.goal.FloatGoal;
+import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.pathfinder.Path;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.Tags;
+import net.neoforged.neoforge.event.EventHooks;
+import net.neoforged.neoforge.network.PacketDistributor;
+import org.jetbrains.annotations.Nullable;
+
+/** Shared behaviour: watching, vanishing, breaking in, jumpscares. A state machine instead of vanilla goals. */
+public abstract class HauntEntity extends Monster {
+    private static final EntityDataAccessor<Integer> ACTION = SynchedEntityData.defineId(HauntEntity.class, EntityDataSerializers.INT);
+    /** Height of the thing it looks through, above its feet. */
+    private static final EntityDataAccessor<Float> LOOK_HEIGHT = SynchedEntityData.defineId(HauntEntity.class, EntityDataSerializers.FLOAT);
+    private static final byte EVENT_ATTACK = 4;
+    private static final int SCARE_TICKS = 24;
+    private static final int MAX_HUNT_TICKS = 2400;
+
+    @Nullable protected UUID victimId;
+    protected int actionTicks;
+    protected int life;
+    protected int staredAt;
+    protected int patience;
+    protected boolean noticed;
+    @Nullable protected WindowSpot window;
+
+    private int huntTicks;
+    private int lostTicks;
+    private int stuckTicks;
+    private int attackCooldown;
+    private boolean scared;
+    @Nullable private BlockPos entryStand;
+    @Nullable private WindowSpot entryWindow;
+    @Nullable private DoorSpot entryDoor;
+    private int entryTicks;
+    @Nullable private List<Vec3> squeeze;
+
+    // Client animation state: every action fades in and out.
+    private final float[] blend = new float[Action.ALL.length];
+    private final float[] blendOld = new float[Action.ALL.length];
+    private int clientAction = -1;
+    public int attackAnim;
+    private float hunch;
+    private float hunchOld;
+
+    protected HauntEntity(EntityType<? extends HauntEntity> type, Level level) {
+        super(type, level);
+        this.xpReward = 20;
+        this.patience = 12 + this.random.nextInt(45);
+        if (this.getNavigation() instanceof GroundPathNavigation ground) ground.setCanOpenDoors(true);
+    }
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(ACTION, Action.HUNT.ordinal());
+        builder.define(LOOK_HEIGHT, 2.4F);
+    }
+
+    @Override
+    protected void registerGoals() {
+        this.goalSelector.addGoal(0, new FloatGoal(this));
+    }
+
+    protected abstract float huntSpeed();
+
+    protected abstract SoundEvent scareSound();
+
+    /** Distance from the player's feet to its own feet at which the face ends up half a block from the camera. */
+    protected abstract double scareDistance();
+
+    /** Where the face of the model really is: well in front of the hitbox. Used to tell whether somebody looks at it. */
+    public abstract Vec3 facePosition();
+
+    protected Vec3 faceAt(double forward, double up) {
+        return this.position().add(Vec3.directionFromRotation(0, this.getYRot()).scale(forward)).add(0, up, 0);
+    }
+
+    // ------------------------------------------------------------------ state
+
+    public Action getAction() {
+        return Action.ALL[Mth.clamp(this.entityData.get(ACTION), 0, Action.ALL.length - 1)];
+    }
+
+    public void setAction(Action action) {
+        if (this.getAction() == action) return;
+        this.entityData.set(ACTION, action.ordinal());
+        this.actionTicks = 0;
+    }
+
+    public float getLookHeight() {
+        return this.entityData.get(LOOK_HEIGHT);
+    }
+
+    public void setVictim(Player player) {
+        this.victimId = player.getUUID();
+    }
+
+    public void setWindow(WindowSpot window, boolean attackAfter) {
+        this.window = window;
+        int top = window.panes().stream().mapToInt(BlockPos::getY).max().orElse(window.center().getY());
+        this.entityData.set(LOOK_HEIGHT, (float) Mth.clamp((window.center().getY() + top + 1) / 2.0 - this.getY(), 0.5, 2.9));
+    }
+
+    public boolean isHunting() {
+        return this.getAction().isHunting();
+    }
+
+    public int getActionTicks() {
+        return this.actionTicks;
+    }
+
+    @Nullable
+    protected ServerPlayer victim() {
+        return this.level() instanceof ServerLevel level && this.victimId != null
+                && level.getPlayerByUUID(this.victimId) instanceof ServerPlayer player && player.isAlive() ? player : null;
+    }
+
+    private static boolean canHunt(Player player) {
+        return player.isAlive() && !player.isCreative() && !player.isSpectator();
+    }
+
+    @Nullable
+    protected ServerPlayer findTarget() {
+        ServerPlayer victim = this.victim();
+        if (victim != null && canHunt(victim) && this.distanceToSqr(victim) < 64 * 64) return victim;
+        ServerPlayer best = null;
+        for (Player player : this.level().players()) {
+            if (player instanceof ServerPlayer candidate && canHunt(player) && this.distanceToSqr(player) < 32 * 32
+                    && (best == null || this.distanceToSqr(player) < this.distanceToSqr(best))) best = candidate;
+        }
+        return best;
+    }
+
+    // ------------------------------------------------------------------ ticking
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (this.level().isClientSide()) this.tickAnimation();
+    }
+
+    private void tickAnimation() {
+        int action = this.getAction().ordinal();
+        if (action != this.clientAction) {
+            this.clientAction = action;
+            this.actionTicks = 0;
+        }
+        this.actionTicks++;
+        if (this.attackAnim > 0) this.attackAnim--;
+        for (int i = 0; i < this.blend.length; i++) {
+            this.blendOld[i] = this.blend[i];
+            boolean fast = i == Action.VANISH.ordinal() || i == Action.SCARE.ordinal() || i == Action.CHARGE.ordinal();
+            this.blend[i] = Mth.approach(this.blend[i], i == action ? 1 : 0, fast ? 0.34F : 0.12F);
+        }
+        this.hunchOld = this.hunch;
+        BlockPos above = BlockPos.containing(this.getX(), this.getY() + 2.3, this.getZ());
+        boolean low = !this.level().getBlockState(above).getCollisionShape(this.level(), above).isEmpty();
+        this.hunch = Mth.approach(this.hunch, low ? 1 : 0, 0.1F);
+    }
+
+    /** 0..1: how much of this action's pose should be visible now. */
+    public float blend(Action action, float partialTick) {
+        int i = action.ordinal();
+        float value = Mth.lerp(partialTick, this.blendOld[i], this.blend[i]);
+        return value * value * (3 - 2 * value);
+    }
+
+    /** 1 when there is a ceiling right above, so the model has to stoop. */
+    public float hunch(float partialTick) {
+        return Mth.lerp(partialTick, this.hunchOld, this.hunch);
+    }
+
+    @Override
+    protected void customServerAiStep() {
+        super.customServerAiStep();
+        this.life++;
+        this.actionTicks++;
+        if (this.attackCooldown > 0) this.attackCooldown--;
+        if (this.level().isDay() && !this.level().dimensionType().hasFixedTime() && this.victimId != null
+                && this.getAction() != Action.SCARE && this.getAction() != Action.SQUEEZE && this.life > 60) {
+            this.vanish();
+        }
+        switch (this.getAction()) {
+            case VANISH -> this.tickVanish();
+            case SQUEEZE -> this.tickSqueeze();
+            case SCARE -> this.tickScare();
+            case STAND, GLASS, CLING, KNOCK -> this.tickWatch();
+            default -> this.tickHunt();
+        }
+    }
+
+    protected void stopMoving() {
+        this.getNavigation().stop();
+        Vec3 motion = this.getDeltaMovement();
+        this.setDeltaMovement(0, this.isNoGravity() ? 0 : motion.y, 0);
+    }
+
+    protected void face(Vec3 point, float maxTurn) {
+        Vec3 delta = point.subtract(this.getEyePosition());
+        float yaw = (float) (Mth.atan2(delta.z, delta.x) * Mth.RAD_TO_DEG) - 90;
+        float pitch = (float) -(Mth.atan2(delta.y, delta.horizontalDistance()) * Mth.RAD_TO_DEG);
+        this.setYRot(Mth.approachDegrees(this.getYRot(), yaw, maxTurn));
+        this.setYHeadRot(Mth.approachDegrees(this.getYHeadRot(), yaw, maxTurn * 1.5F));
+        this.setYBodyRot(this.getYRot());
+        this.setXRot(Mth.approachDegrees(this.getXRot(), pitch, maxTurn));
+        // Without a look target the vanilla look control would reset the pitch later in this tick.
+        this.getLookControl().setLookAt(point.x, point.y, point.z, maxTurn * 1.5F, maxTurn);
+    }
+
+    // ------------------------------------------------------------------ watching
+
+    /** Default watcher: stare back, disappear when noticed. */
+    protected void tickWatch() {
+        this.stopMoving();
+        ServerPlayer victim = this.victim();
+        if (victim == null) {
+            this.vanish();
+            return;
+        }
+        this.face(victim.getEyePosition(), 6);
+        if (Sight.canSee(victim, this, Sight.STARING)) this.staredAt++;
+        if (this.staredAt == 3 && !this.noticed) {
+            this.noticed = true;
+            HauntDirector.whisperTo(victim, ModRegistry.STINGER.get(), victim.getEyePosition(), 0.8F, 1.0F);
+        }
+        if (this.staredAt > this.patience || this.distanceTo(victim) < this.keepAway() || this.life > this.maxWatchTicks()) this.vanish();
+    }
+
+    protected float keepAway() {
+        return 12;
+    }
+
+    protected int maxWatchTicks() {
+        return 1200;
+    }
+
+    /** Leaves. If somebody is looking, it slips out of view first; otherwise it is simply not there any more. */
+    public void vanish() {
+        if (this.getAction() == Action.VANISH) return;
+        if (!Sight.observed(this, Sight.ON_SCREEN)) {
+            this.discard();
+            return;
+        }
+        this.setAction(Action.VANISH);
+        this.level().playSound(null, this.getX(), this.getY() + 1, this.getZ(), ModRegistry.VANISH.get(), SoundSource.HOSTILE, 0.8F, 1.0F);
+    }
+
+    private void tickVanish() {
+        this.stopMoving();
+        this.noPhysics = true;
+        this.setNoGravity(true);
+        // Up the wall for things that hang there, down below the sill for the others.
+        this.setPos(this.getX(), this.getY() + (this.climbsAway() ? 0.45 : -0.3), this.getZ());
+        if (this.actionTicks > 9) this.discard();
+    }
+
+    protected boolean climbsAway() {
+        return false;
+    }
+
+    // ------------------------------------------------------------------ hunting
+
+    public void startHunt() {
+        this.noPhysics = false;
+        this.setNoGravity(false);
+        this.setAction(Action.HUNT);
+    }
+
+    protected void tickHunt() {
+        ServerPlayer target = this.findTarget();
+        if (target == null && this.victimId == null) {
+            // Placed with a spawn egg in creative mode: stand there and look.
+            this.stopMoving();
+            Player nearest = this.level().getNearestPlayer(this, 32);
+            if (nearest != null) this.face(nearest.getEyePosition(), 8);
+            return;
+        }
+        this.huntTicks++;
+        if (target == null || this.huntTicks > MAX_HUNT_TICKS) {
+            this.stopMoving();
+            if (target != null || ++this.lostTicks > 60) this.vanish();
+            return;
+        }
+        this.lostTicks = 0;
+        this.getLookControl().setLookAt(target, 40, 40);
+        boolean sees = Sight.clear(this.level(), this.getEyePosition(), target.getEyePosition());
+        if (!this.scared && sees && this.distanceTo(target) < 4 && Math.abs(target.getY() - this.getY()) < 2) {
+            this.startScare(target);
+            return;
+        }
+        if (this.tickCount % 8 == 0) this.chase(target);
+        this.clearWay(target);
+        if (this.attackCooldown <= 0 && sees && this.isWithinMeleeAttackRange(target)) this.strike(target, 18);
+    }
+
+    protected void strike(ServerPlayer target, int cooldown) {
+        this.attackCooldown = cooldown;
+        this.level().broadcastEntityEvent(this, EVENT_ATTACK);
+        this.playSound(ModRegistry.BONE_CRACK.get(), 1.0F, 0.8F + this.random.nextFloat() * 0.3F);
+        target.hurt(this.damageSources().mobAttack(this), (float) (this.getAttributeValue(Attributes.ATTACK_DAMAGE) * HauntConfig.DAMAGE.get()));
+    }
+
+    @Override
+    public void handleEntityEvent(byte id) {
+        if (id == EVENT_ATTACK) this.attackAnim = 10;
+        else super.handleEntityEvent(id);
+    }
+
+    private void chase(ServerPlayer target) {
+        Path path = this.getNavigation().createPath(target, 0);
+        if (path != null && path.canReach()) {
+            this.forgetEntry();
+            this.stuckTicks = 0;
+            this.getNavigation().moveTo(path, this.huntSpeed());
+            return;
+        }
+        // No way on foot: the player is behind walls. This is what the house scan is for.
+        HomeLayout layout = this.level().getServer() == null ? null : HauntDirector.layoutFor(this.level().getServer(), target.getUUID());
+        if (layout != null && layout.contains(target.blockPosition()) && !layout.contains(this.blockPosition())) {
+            if (this.entryStand == null) this.chooseEntry(layout);
+            if (this.entryStand != null) {
+                this.approachEntry(target);
+                return;
+            }
+        }
+        if (path != null) this.getNavigation().moveTo(path, this.huntSpeed());
+        this.stuckTicks += 8;
+        if (this.stuckTicks > 500) this.vanish();
+    }
+
+    private void forgetEntry() {
+        this.entryStand = null;
+        this.entryWindow = null;
+        this.entryDoor = null;
+        this.entryTicks = 0;
+    }
+
+    protected boolean mayBreakGlass() {
+        return HauntConfig.BREAK_GLASS.get() && EventHooks.canEntityGrief(this.level(), this);
+    }
+
+    private void chooseEntry(HomeLayout layout) {
+        double best = Double.MAX_VALUE;
+        for (WindowSpot spot : layout.windows()) {
+            if (spot.stand() == null || (spot.glass() && !this.mayBreakGlass()) || spot.drop() > this.maxClimb()) continue;
+            double distance = spot.stand().distSqr(this.blockPosition());
+            if (distance < best) {
+                best = distance;
+                this.entryWindow = spot;
+                this.entryDoor = null;
+                this.entryStand = spot.stand();
+            }
+        }
+        for (DoorSpot spot : layout.doors()) {
+            if (!DoorBlock.isWoodenDoor(this.level().getBlockState(spot.pos()))) continue;
+            double distance = spot.stand().distSqr(this.blockPosition());
+            if (distance < best) {
+                best = distance;
+                this.entryWindow = null;
+                this.entryDoor = spot;
+                this.entryStand = spot.stand();
+            }
+        }
+    }
+
+    /** How high a window may be above the ground for it to climb in. */
+    protected int maxClimb() {
+        return 3;
+    }
+
+    private void approachEntry(ServerPlayer target) {
+        this.entryTicks += 8;
+        Vec3 stand = Vec3.atBottomCenterOf(this.entryStand);
+        if (this.position().distanceTo(stand) > 1.8) {
+            this.getNavigation().moveTo(stand.x, stand.y, stand.z, this.huntSpeed());
+            // The path may be blocked by a fence or a ditch. Nobody has to see how it got past.
+            if (this.entryTicks > 200 && !Sight.observed(this, 0.2) && !Sight.spotObserved(this.level(), stand)) {
+                this.moveTo(stand.x, stand.y, stand.z, this.getYRot(), 0);
+                this.entryTicks = 100;
+            } else if (this.entryTicks > 700) {
+                this.vanish();
+            }
+            return;
+        }
+        if (this.entryDoor != null) {
+            this.handleDoor(this.entryDoor.pos());
+        } else if (this.entryWindow != null) {
+            this.breakIn(this.entryWindow);
+        }
+        this.entryTicks += 8;
+        if (this.entryTicks > 700) this.vanish();
+    }
+
+    /** Smashes the glass and crawls inside. */
+    protected void breakIn(WindowSpot spot) {
+        if (!(this.level() instanceof ServerLevel level)) return;
+        if (spot.glass()) {
+            if (!this.mayBreakGlass()) return;
+            for (BlockPos pane : spot.panes()) {
+                BlockState state = level.getBlockState(pane);
+                if (pane.closerThan(spot.center(), 2.3) && isBreakableGlass(state)) level.destroyBlock(pane, false, this);
+            }
+            // Iron bars or something harder: this window stays shut.
+            if (!level.getBlockState(spot.center()).getCollisionShape(level, spot.center()).isEmpty()) {
+                this.forgetEntry();
+                this.stuckTicks += 40;
+                return;
+            }
+        }
+        BlockPos floor = HomeScanner.floorBelow(level, spot.inside());
+        Vec3 outside = Vec3.atBottomCenterOf(spot.outsideCell());
+        this.squeeze = new ArrayList<>(List.of(new Vec3(outside.x, Math.max(outside.y, this.getY()), outside.z),
+                Vec3.atBottomCenterOf(spot.center()), Vec3.atBottomCenterOf(spot.inside()), Vec3.atBottomCenterOf(floor)));
+        this.setAction(Action.SQUEEZE);
+        this.playSound(ModRegistry.BONE_CRACK.get(), 1.2F, 0.7F);
+        this.forgetEntry();
+    }
+
+    protected static boolean isBreakableGlass(BlockState state) {
+        return state.is(Tags.Blocks.GLASS_BLOCKS) || state.is(Tags.Blocks.GLASS_PANES);
+    }
+
+    private void tickSqueeze() {
+        this.getNavigation().stop();
+        this.setDeltaMovement(Vec3.ZERO);
+        this.noPhysics = true;
+        this.setNoGravity(true);
+        if (this.squeeze == null || this.squeeze.isEmpty() || this.actionTicks > 160) {
+            this.squeeze = null;
+            this.startHunt();
+            return;
+        }
+        Vec3 next = this.squeeze.getFirst();
+        Vec3 delta = next.subtract(this.position());
+        double step = this.squeezeSpeed();
+        if (delta.length() <= step) {
+            this.setPos(next);
+            this.squeeze.removeFirst();
+        } else {
+            this.setPos(this.position().add(delta.normalize().scale(step)));
+            if (delta.horizontalDistance() > 0.1) this.face(this.getEyePosition().add(delta.x, 0, delta.z), 20);
+        }
+        if (this.actionTicks % 9 == 0) this.playSound(ModRegistry.BONE_CRACK.get(), 0.7F, 0.7F + this.random.nextFloat() * 0.4F);
+    }
+
+    protected double squeezeSpeed() {
+        return 0.09;
+    }
+
+    /** Opens doors in the way and smashes glass between it and the player. */
+    private void clearWay(ServerPlayer target) {
+        if (this.tickCount % 5 != 0) return;
+        Vec3 direction = target.position().subtract(this.position());
+        Path path = this.getNavigation().getPath();
+        if (path != null && !path.isDone()) direction = Vec3.atBottomCenterOf(path.getNextNodePos()).subtract(this.position());
+        Vec3 flat = new Vec3(direction.x, 0, direction.z);
+        if (flat.lengthSqr() < 0.001) return;
+        flat = flat.normalize();
+        for (int i = 0; i <= 1; i++) {
+            BlockPos feet = BlockPos.containing(this.position().add(flat.scale(i * 0.9)).add(0, 0.2, 0));
+            if (this.level().getBlockState(feet).getBlock() instanceof DoorBlock) this.handleDoor(feet);
+        }
+        if (this.distanceTo(target) < 3.5 && this.mayBreakGlass()) {
+            for (int y = 0; y <= 1; y++) {
+                BlockPos ahead = BlockPos.containing(this.position().add(flat.scale(0.9)).add(0, y + 0.2, 0));
+                if (isBreakableGlass(this.level().getBlockState(ahead))) this.level().destroyBlock(ahead, false, this);
+            }
+        }
+    }
+
+    /** Doors are opened, not broken. The Knocker is less polite. */
+    protected void handleDoor(BlockPos pos) {
+        BlockState state = this.level().getBlockState(pos);
+        if (state.getBlock() instanceof DoorBlock door && DoorBlock.isWoodenDoor(state) && !door.isOpen(state)) {
+            door.setOpen(this, this.level(), state, pos, true);
+        }
+    }
+
+    // ------------------------------------------------------------------ jumpscare
+
+    /** Lands right in front of the face and stays there for a second before it can hit. */
+    protected void startScare(ServerPlayer target) {
+        this.scared = true;
+        this.stopMoving();
+        Vec3 away = this.position().subtract(target.position());
+        Vec3 flat = new Vec3(away.x, 0, away.z);
+        flat = flat.lengthSqr() < 0.01 ? Vec3.directionFromRotation(0, target.getYRot()) : flat.normalize();
+        for (double distance = this.scareDistance(); distance > 1.2; distance -= 0.25) {
+            Vec3 spot = target.position().add(flat.scale(distance));
+            if (this.level().noCollision(this, this.getBoundingBox().move(spot.subtract(this.position())))) {
+                this.moveTo(spot.x, spot.y, spot.z, this.getYRot(), 0);
+                break;
+            }
+        }
+        this.face(target.getEyePosition(), 360);
+        this.setAction(Action.SCARE);
+        this.playSound(this.scareSound(), 1.6F, 1.0F);
+        PacketDistributor.sendToPlayer(target, new ScarePayload(this.getId(), SCARE_TICKS));
+    }
+
+    private void tickScare() {
+        this.stopMoving();
+        ServerPlayer target = this.findTarget();
+        if (target != null) this.face(target.getEyePosition(), 40);
+        if (this.actionTicks >= SCARE_TICKS) {
+            this.attackCooldown = 14;
+            this.startHunt();
+        }
+    }
+
+    // ------------------------------------------------------------------ vanilla behaviour that does not fit
+
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return super.hurt(source, amount);
+        if (this.level().isClientSide() || this.getAction() == Action.VANISH || this.getAction() == Action.SQUEEZE) return false;
+        if (!this.isHunting()) {
+            // Never let the player beat up something that only watches.
+            if (source.getEntity() instanceof Player) this.vanish();
+            return false;
+        }
+        return super.hurt(source, amount);
+    }
+
+    @Override
+    public void checkDespawn() {
+        if (this.level().getDifficulty() == Difficulty.PEACEFUL) this.discard();
+    }
+
+    /** They are never written to disk. After a restart the director starts fresh. */
+    @Override
+    public boolean shouldBeSaved() {
+        return false;
+    }
+
+    @Override
+    public boolean causeFallDamage(float distance, float multiplier, DamageSource source) {
+        return false;
+    }
+
+    @Override
+    public boolean isPushable() {
+        return this.isHunting() && this.getAction() != Action.SQUEEZE;
+    }
+
+    @Override
+    protected void doPush(Entity entity) {
+        if (this.isPushable()) super.doPush(entity);
+    }
+
+    @Nullable
+    @Override
+    protected SoundEvent getAmbientSound() {
+        return null;
+    }
+
+    @Override
+    protected SoundEvent getHurtSound(DamageSource source) {
+        return ModRegistry.BONE_CRACK.get();
+    }
+
+    @Override
+    protected SoundEvent getDeathSound() {
+        return ModRegistry.VANISH.get();
+    }
+
+    @Override
+    protected void playStepSound(BlockPos pos, BlockState state) {
+        this.playSound(ModRegistry.FOOTSTEP.get(), 0.5F, 0.9F + this.random.nextFloat() * 0.2F);
+    }
+}

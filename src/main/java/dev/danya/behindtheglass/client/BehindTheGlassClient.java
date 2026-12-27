@@ -1,0 +1,46 @@
+package dev.danya.behindtheglass.client;
+
+import dev.danya.behindtheglass.BehindTheGlass;
+import dev.danya.behindtheglass.ModRegistry;
+import dev.danya.behindtheglass.client.model.BentGeometry;
+import dev.danya.behindtheglass.client.model.BentModel;
+import dev.danya.behindtheglass.client.model.KnockerGeometry;
+import dev.danya.behindtheglass.client.model.KnockerModel;
+import dev.danya.behindtheglass.client.model.TenantGeometry;
+import dev.danya.behindtheglass.client.model.TenantModel;
+import dev.danya.behindtheglass.client.render.HauntRenderer;
+import net.minecraft.client.model.geom.ModelLayerLocation;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.gui.ConfigurationScreen;
+import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
+import net.neoforged.neoforge.common.NeoForge;
+
+@Mod(value = BehindTheGlass.MOD_ID, dist = Dist.CLIENT)
+public class BehindTheGlassClient {
+    private static final ModelLayerLocation TENANT = new ModelLayerLocation(BehindTheGlass.id("tenant"), "main");
+    private static final ModelLayerLocation BENT = new ModelLayerLocation(BehindTheGlass.id("bent"), "main");
+    private static final ModelLayerLocation KNOCKER = new ModelLayerLocation(BehindTheGlass.id("knocker"), "main");
+
+    public BehindTheGlassClient(IEventBus modBus, ModContainer container) {
+        modBus.addListener(BehindTheGlassClient::layers);
+        modBus.addListener(BehindTheGlassClient::renderers);
+        ScareClient.register(NeoForge.EVENT_BUS);
+        container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
+    }
+
+    private static void layers(EntityRenderersEvent.RegisterLayerDefinitions event) {
+        event.registerLayerDefinition(TENANT, TenantGeometry::create);
+        event.registerLayerDefinition(BENT, BentGeometry::create);
+        event.registerLayerDefinition(KNOCKER, KnockerGeometry::create);
+    }
+
+    private static void renderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerEntityRenderer(ModRegistry.TENANT.get(), context -> new HauntRenderer<>(context, new TenantModel(context.bakeLayer(TENANT)), "tenant", 0.4F));
+        event.registerEntityRenderer(ModRegistry.BENT.get(), context -> new HauntRenderer<>(context, new BentModel(context.bakeLayer(BENT)), "bent", 0.8F));
+        event.registerEntityRenderer(ModRegistry.KNOCKER.get(), context -> new HauntRenderer<>(context, new KnockerModel(context.bakeLayer(KNOCKER)), "knocker", 0.9F));
+    }
+}

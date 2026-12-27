@@ -1,0 +1,138 @@
+{
+  "tap_glass": {
+    "subtitle": "subtitles.behindtheglass.tap_glass",
+    "sounds": [
+      "behindtheglass:tap_glass1",
+      "behindtheglass:tap_glass2",
+      "behindtheglass:tap_glass3"
+    ]
+  },
+  "glass_squeak": {
+    "subtitle": "subtitles.behindtheglass.glass_squeak",
+    "sounds": [
+      "behindtheglass:glass_squeak"
+    ]
+  },
+  "knock_soft": {
+    "subtitle": "subtitles.behindtheglass.knock_soft",
+    "sounds": [
+      "behindtheglass:knock_soft1",
+      "behindtheglass:knock_soft2"
+    ]
+  },
+  "knock_hard": {
+    "subtitle": "subtitles.behindtheglass.knock_hard",
+    "sounds": [
+      "behindtheglass:knock_hard1",
+      "behindtheglass:knock_hard2"
+    ]
+  },
+  "roof_steps": {
+    "subtitle": "subtitles.behindtheglass.roof_steps",
+    "sounds": [
+      "behindtheglass:roof_steps1",
+      "behindtheglass:roof_steps2",
+      "behindtheglass:roof_steps3"
+    ]
+  },
+  "scratch": {
+    "subtitle": "subtitles.behindtheglass.scratch",
+    "sounds": [
+      "behindtheglass:scratch1",
+      "behindtheglass:scratch2"
+    ]
+  },
+  "footstep": {
+    "subtitle": "subtitles.behindtheglass.footstep",
+    "sounds": [
+      "behindtheglass:footstep1",
+      "behindtheglass:footstep2",
+      "behindtheglass:footstep3"
+    ]
+  },
+  "breath": {
+    "subtitle": "subtitles.behindtheglass.breath",
+    "sounds": [
+      "behindtheglass:breath1",
+      "behindtheglass:breath2"
+    ]
+  },
+  "whisper": {
+    "subtitle": "subtitles.behindtheglass.whisper",
+    "sounds": [
+      "behindtheglass:whisper1",
+      "behindtheglass:whisper2"
+    ]
+  },
+  "bone_crack": {
+    "subtitle": "subtitles.behindtheglass.bone_crack",
+    "sounds": [
+      "behindtheglass:bone_crack1",
+      "behindtheglass:bone_crack2",
+      "behindtheglass:bone_crack3"
+    ]
+  },
+  "skitter": {
+    "subtitle": "subtitles.behindtheglass.skitter",
+    "sounds": [
+      "behindtheglass:skitter1",
+      "behindtheglass:skitter2"
+    ]
+  },
+  "screech": {
+    "subtitle": "subtitles.behindtheglass.screech",
+    "sounds": [
+      "behindtheglass:screech1",
+      "behindtheglass:screech2"
+    ]
+  },
+  "growl": {
+    "subtitle": "subtitles.behindtheglass.growl",
+    "sounds": [
+      "behindtheglass:growl1",
+      "behindtheglass:growl2"
+    ]
+  },
+  "ribs_open": {
+    "subtitle": "subtitles.behindtheglass.ribs_open",
+    "sounds": [
+      "behindtheglass:ribs_open"
+    ]
+  },
+  "scare_tenant": {
+    "subtitle": "subtitles.behindtheglass.scare_tenant",
+    "sounds": [
+      "behindtheglass:scare_tenant"
+    ]
+  },
+  "scare_bent": {
+    "subtitle": "subtitles.behindtheglass.scare_bent",
+    "sounds": [
+      "behindtheglass:scare_bent"
+    ]
+  },
+  "scare_knocker": {
+    "subtitle": "subtitles.behindtheglass.scare_knocker",
+    "sounds": [
+      "behindtheglass:scare_knocker"
+    ]
+  },
+  "stinger": {
+    "subtitle": "subtitles.behindtheglass.stinger",
+    "sounds": [
+      "behindtheglass:stinger"
+    ]
+  },
+  "vanish": {
+    "subtitle": "subtitles.behindtheglass.vanish",
+    "sounds": [
+      "behindtheglass:vanish"
+    ]
+  },
+  "heartbeat": {
+    "subtitle": "subtitles.behindtheglass.heartbeat",
+    "sounds": [
+      "behindtheglass:heartbeat"
+    ]
+  }
+}

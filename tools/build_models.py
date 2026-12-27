@@ -1,0 +1,140 @@
+"""Packs UVs, paints textures, writes <Name>Geometry.java."""
+import sys,os,numpy as np
+from PIL import Image
+from spec import MODELS
+OUT=sys.argv[1]
+JAVA=f'{OUT}/src/main/java/dev/danya/behindtheglass/client/model'; TEX=f'{OUT}/src/main/resources/assets/behindtheglass/textures/entity'
+os.makedirs(JAVA,exist_ok=True); os.makedirs(TEX,exist_ok=True)
+rng=np.random.default_rng(3); G=rng.random((32,32,32))
+def vn(p,f):
+    q=p*f; i=np.floor(q).astype(int); t=q-i; t=t*t*(3-2*t); r=0
+    for a in (0,1):
+        for b in (0,1):
+            for c in (0,1):
+                w=(t[...,0] if a else 1-t[...,0])*(t[...,1] if b else 1-t[...,1])*(t[...,2] if c else 1-t[...,2])
+                r=r+w*G[(i[...,0]+a)%32,(i[...,1]+b)%32,(i[...,2]+c)%32]
+    return r
+def fbm(p,f): return .5*vn(p,f)+.3*vn(p+7.3,f*2.1)+.2*vn(p+3.1,f*4.3)
+C=lambda h: np.array([int(h[i:i+2],16) for i in (0,2,4)],float)
+def mix(a,b,t): t=np.clip(t,0,1)[...,None]; return a*(1-t)+b*t
+PAL=dict(tenant=dict(hi='b9b2a4',mid='8a8377',lo='4a4541',vein='4b4a5c',blood='4a1512',grime='17130f'),
+         bent=dict(hi='c0a99a',mid='8f7268',lo='4b302c',vein='5a2b35',blood='5c120f',grime='1a100d'),
+         knocker=dict(hi='94907c',mid='6a6858',lo='35352c',vein='3a4038',blood='55130f',grime='12120e'))
+def paint(model,c,face,p,uv,wh):
+    """p: local 3d positions per texel, uv: 0..1 on face, wh: face size in texels"""
+    P=PAL[model]; m=c['mat']; n=fbm(p+hash(model)%1*0+len(model)*5,.22); fine=rng.random(n.shape)
+    y=(p[...,1]-c['o'][1])/max(c['s'][1],1)
+    ed=np.minimum(np.minimum(uv[...,0]*wh[0],(1-uv[...,0])*wh[0]),np.minimum(uv[...,1]*wh[1],(1-uv[...,1])*wh[1]))
+    col=None; a=np.full(n.shape,255.)
+    if m in('skin','pale','raw'):
+        hi,mid,lo=C(P['hi']),C(P['mid']),C(P['lo'])
+        if m=='pale': hi,mid,lo=C('d8d0c2'),C('b3a798'),C('6b5b52')
+        col=mix(lo*np.ones(n.shape+(3,)),mid,(n-.22)*3.2); col=mix(col,hi,(n-.5)*3)
+        v=np.abs(vn(p+11,.33)-.5); col=mix(col,C(P['vein']),(v<.035)*.55*(vn(p,.12)>.42))
+        s=np.abs(vn(p*np.array([2.2,.35,2.2])+31,.5)-.5); col=mix(col,lo,(s<.06)*.5)           # stretched-skin wrinkles
+        st=vn(p+53,.16); col=mix(col,C(P['blood']),np.clip((st-.68)*5,0,.75))
+        if c.get('rib'): col=mix(col,hi*1.05,(np.minimum(uv[...,1],1-uv[...,1])>.2)*.35) if face in('n','s','e','w') else col
+        if c.get('hollow'): col=mix(col,lo*.45,c['hollow']*(1-np.abs(uv[...,0]-.5)*1.6))
+        if m=='raw': col=mix(col,C('6d1a14'),.35+.6*(vn(p,.6)>.45)); col=mix(col,C('d6c9ae'),(vn(p+5,.7)>.72)*.8)
+        g=c.get('grime',0)
+        if g: col=mix(col,C(P['grime']),np.clip(g*(y*1.1-.25)+ (n-.5)*.7,0,.92))
+        col*= (1-.30*(ed<1))[...,None]
+        if face=='d': col*=.86
+    elif m=='bone':
+        col=mix(C('55493a')*np.ones(n.shape+(3,)),C('b5a988'),(n-.2)*2.2); col=mix(col,C(P['blood']),np.clip((vn(p+9,.4)-.62)*4,0,.8)); col*=(1-.25*(ed<1))[...,None]
+    elif m=='gore':
+        col=mix(C('140504')*np.ones(n.shape+(3,)),C('5b1510'),(n-.3)*2.6); f=np.abs(vn(p*np.array([.6,2.4,.6]),.5)-.5); col=mix(col,C('8c3228'),(f<.05)*.7); col*=(1-.5*c.get('hollow',0))
+    elif m=='throat':
+        col=mix(C('080202')*np.ones(n.shape+(3,)),C('4a100f'),(n-.32)*2.4)
+    elif m=='void': col=C('050304')*np.ones(n.shape+(3,))
+    elif m=='teeth':
+        col=mix(C('6d5a35')*np.ones(n.shape+(3,)),C('cfc19a'),.35+.65*(1-y)+(n-.5)); col=mix(col,C('3b0d0a'),np.clip((vn(p+3,.5)-.6)*4,0,.8))
+    elif m=='nail': col=mix(C('0e0b09')*np.ones(n.shape+(3,)),C('4a3d2c'),n*.8)
+    elif m=='hair': col=mix(C('0b0a0a')*np.ones(n.shape+(3,)),C('2a2521'),fine*.5+(n-.4))
+    elif m=='eye': col=C('d9d3c4')*np.ones(n.shape+(3,))
+    e=np.zeros(n.shape+(4,))
+    if m=='eye':
+        if face=='n':
+            X=np.floor(uv[...,0]*wh[0]); Y=np.floor(uv[...,1]*wh[1]); pup=(X==1)&(Y==1)      # pinprick pupil in a wide eye
+            e[...,:3]=C('4a4438'); e[...,3]=255; col[Y==2]=C('8a4a40'); e[Y==2,:3]=C('241210'); e[pup]=(0,0,0,0); col[pup]=C('040303')
+        else: col*=.35
+    if m=='glint': col=C('f0e6cc')*np.ones(n.shape+(3,)); e[...,:3]=C('d8c9a0'); e[...,3]=255 if face=='n' else 0; e[...,:3]*=(face=='n')
+    if m=='ember': col=C('c8452a')*np.ones(n.shape+(3,)); e[...,:3]=C('b03418') if face=='n' else 0; e[...,3]=255 if face=='n' else 0
+    f=c.get('face')
+    U=np.floor(uv[...,0]*wh[0]).astype(int); V=np.floor(uv[...,1]*wh[1]).astype(int)
+    if f and face=='n':
+        dk=C('120a09')
+        if f in('tenant_top','bent'):
+            for ex in (2,7):
+                d=np.hypot((U-ex)*.8,(V-(5 if f=='tenant_top' else 4))*.75); col=mix(col,dk,np.clip(1.25-d*.36,0,.95))
+            col=mix(col,C(P['blood'])*.6,((U==2)|(U==7)|(U==8))*(V>5)*(fine>.3)*.8)          # weeping streaks
+        if f=='tenant_mid': col=mix(col,dk,((V>=1)*.75)); col=mix(col,C(P['blood'])*.6,((U==2)|(U==7))*.8)
+        if f=='sewn':
+            col=mix(col,dk,((V==4)&(U>0)&(U<9))*.95); col=mix(col,C('201a16'),(((V==3)|(V==5))&(U%2==1))*.95); col=mix(col,dk,((V==8)&(U>1)&(U<8))*.95); col=mix(col,C('201a16'),(((V==7)|(V==9))&(U%2==0)&(U>0)&(U<9))*.9)
+        if f=='inner':
+            for ex in (2,5): d=np.hypot(U-ex,(V-4)); col=mix(col,C('3a1a18'),np.clip(1.1-d*.35,0,.9))
+        if f=='chin': col=mix(col,C(P['blood'])*.7,(fine>.45)*(1-uv[...,1])*.9)
+    if f in('tenant_top','bent') and face in('e','w'): col=mix(col,C(P['lo'])*.6,np.clip((n-.45)*2,0,.5))
+    col=np.clip(col*(.93+.14*fine)[...,None],0,255)
+    return np.dstack([col,a]),e
+def cubes(part):
+    for c in part.cubes: yield c
+    for k in part.kids: yield from cubes(k)
+def build(name):
+    fn,size=MODELS[name]; root=fn(); cs=list(cubes(root)); 
+    order=sorted(cs,key=lambda c:-(c['s'][1]+c['s'][2])); x=y=sh=0
+    for c in order:
+        w,h,d=c['s']; assert all(float(v).is_integer() for v in c['s']),c
+        W,H=2*(w+d),h+d
+        if x+W>size: x=0; y+=sh; sh=0
+        c['uv']=(x,y); x+=W; sh=max(sh,H)
+    used=y+sh; H=256 if used<=256 else 512; assert used<=H,(name,used)
+    img=np.zeros((H,size,4)); em=np.zeros((H,size,4))
+    for c in cs:
+        w,h,d=c['s']; u,v=c['uv']; X,Y,Z=c['o']
+        faces={'u':(u+d,v,w,d),'d':(u+d+w,v,w,d),'w':(u,v+d,d,h),'n':(u+d,v+d,w,h),'e':(u+d+w,v+d,d,h),'s':(u+2*d+w,v+d,w,h)}
+        for f,(fx,fy,fw,fh) in faces.items():
+            jj,ii=np.mgrid[0:fh,0:fw]; s=(ii+.5)/fw; t=(jj+.5)/fh; o=np.ones_like(s)
+            if f=='n': p=(X+s*w,Y+t*h,Z*o)
+            elif f=='s': p=(X+(1-s)*w,Y+t*h,(Z+d)*o)
+            elif f=='w': p=(X*o,Y+t*h,Z+(1-s)*d)
+            elif f=='e': p=((X+w)*o,Y+t*h,Z+s*d)
+            elif f=='u': p=(X+s*w,Y*o,Z+(1-t)*d)
+            else: p=(X+s*w,(Y+h)*o,Z+(1-t)*d)
+            a,e=paint(name,c,f,np.stack(p,-1).astype(float),np.dstack([s,t]),(fw,fh))
+            img[fy:fy+fh,fx:fx+fw]=a; em[fy:fy+fh,fx:fx+fw]=e
+    Image.fromarray(img.astype('uint8')).save(f'{TEX}/{name}.png'); Image.fromarray(em.astype('uint8')).save(f'{TEX}/{name}_eyes.png')
+    cn=name.capitalize()+'Geometry'; L=[]; F=lambda v:f'{round(float(v),4)}F'
+    def emit(p,parent,var):
+        b='CubeListBuilder.create()'
+        for c in p.cubes:
+            b+=f'\n            .texOffs({c["uv"][0]}, {c["uv"][1]}).addBox({", ".join(F(v) for v in c["o"]+c["s"])}, new CubeDeformation({F(c["g"])}))'
+        pose=f'PartPose.offset({", ".join(F(v) for v in p.pivot)})' if p.rot==(0,0,0) else f'PartPose.offsetAndRotation({", ".join(F(v) for v in p.pivot)}, {", ".join(F(np.radians(v)) for v in p.rot)})'
+        L.append(f'        {"PartDefinition "+var+" = " if p.kids else ""}{parent}.addOrReplaceChild("{p.name}", {b},\n            {pose});')
+        for k in p.kids: emit(k,var,'p_'+k.name)
+    emit(root,'mesh.getRoot()','p_root')
+    open(f'{JAVA}/{cn}.java','w').write(f'''package dev.danya.behindtheglass.client.model;
+
+import net.minecraft.client.model.geom.PartPose;
+import net.minecraft.client.model.geom.builders.CubeDeformation;
+import net.minecraft.client.model.geom.builders.CubeListBuilder;
+import net.minecraft.client.model.geom.builders.LayerDefinition;
+import net.minecraft.client.model.geom.builders.MeshDefinition;
+import net.minecraft.client.model.geom.builders.PartDefinition;
+
+/**
+ * GENERATED by tools/build_models.py from tools/spec.py. Do not edit by hand.
+ * {len(cs)} boxes. Built at double resolution (32 units per block); the renderer scales it by 0.5.
+ */
+public final class {cn} {{
+    private {cn}() {{}}
+
+    public static LayerDefinition create() {{
+        MeshDefinition mesh = new MeshDefinition();
+'''+'\n'.join(L)+f'''
+        return LayerDefinition.create(mesh, {size}, {H});
+    }}
+}}
+''')
+    print(name,len(cs),'boxes, texture',size,H,'used',used)
+for n in MODELS: build(n)

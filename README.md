@@ -1,0 +1,81 @@
+# Behind the Glass
+
+A horror mod for Minecraft 1.21.1 (NeoForge). Works in singleplayer and multiplayer.
+The monsters learn where you live, find your windows and doors, and use them.
+
+## Build and install
+
+You need Java 21 and an internet connection for the first build.
+
+| System | Command |
+| --- | --- |
+| Windows | `gradlew.bat build` |
+| Linux | `./gradlew build` |
+| NixOS | `nix-shell -p jdk21 --run "./gradlew build"` |
+
+Copy `build/libs/behindtheglass-0.1.0.jar` to the `mods` folder of a NeoForge 1.21.1 profile.
+In multiplayer, both the server and every player need it.
+
+To test without installing: `./gradlew runClient`.
+
+## The monsters
+
+| Monster | Watches | Hunts | How to survive |
+| --- | --- | --- | --- |
+| **The Tenant** | Leans on ground-floor windows. Sometimes looks out of *your* window while you are outside. | Moves only when nobody looks at it. | Keep looking, but not longer than 8 seconds. |
+| **The Bent** | Hangs upside down at upper windows. | Screeches, then charges very fast. | Step aside. If it hits a wall, it is stunned for 2 seconds. |
+| **The Knocker** | Knocks at the door you use most. | Slow, strong, breaks wooden doors. | Do not open. |
+
+## Phases
+
+The phase goes up every 2 nights (`nightsPerPhase` in the config).
+
+1. **Signs:** steps on the roof, taps on glass, a figure far away.
+2. **Watching:** something at the windows, breathing behind you, knocks with nobody there.
+3. **Knocking:** the Knocker comes, you may wake up at night, rare attacks.
+4. **Attacks:** they come inside. After an attack it gets quieter for a while.
+
+Some sounds are sent to one player only. In multiplayer your friends may honestly hear nothing.
+
+## How they find your home
+
+You do not have to do anything. When you stop placing or breaking blocks for 10 seconds, they look at what you built.
+It becomes your home if it has closed walls and a roof, a door to the outside, and a window, a bed or a chest inside.
+If it is not finished, they look again after your next pause. Using a bed in a house you did not build works too, if you have no home yet.
+Places without a door, such as caves, are still learned slowly from beds, chests and time spent there.
+
+## Test commands (cheats needed)
+
+Stand inside your house, under a roof.
+
+| Command | What it does |
+| --- | --- |
+| `/behindtheglass sethome` | Only for testing: makes any place your home, even an unfinished one |
+| `/behindtheglass home` | Shows what they know. Flames mark windows, blue flames mark doors |
+| `/behindtheglass debug` | Turns the live view of the scan on or off. Look at a window or door to see why they use or ignore it |
+| `/behindtheglass debug report` | Lists every window, door and ignored spot in chat |
+| `/behindtheglass event watch_window` | The Tenant comes to a window you are not looking at |
+| `/behindtheglass event watch_upper` | The Bent at an upper window |
+| `/behindtheglass event knock` | Knocking (with a monster from phase 3) |
+| `/behindtheglass event hunt_tenant` | Attack. Also `hunt_bent`, `hunt_knocker` |
+| `/behindtheglass phase 4` | Fixes the phase. `phase auto` returns to normal |
+| `/behindtheglass wake` | The visitor next to your bed |
+| `/behindtheglass clear` | Removes all monsters nearby |
+
+Monsters do not attack in creative mode, and nothing happens on Peaceful.
+
+## Config
+
+`config/behindtheglass-common.toml`, or Mods → Behind the Glass → Config.
+Breaking windows and doors also respects the `mobGriefing` gamerule.
+`cameraScares = false` turns off camera movement in jumpscares.
+
+## Where things are
+
+- `home/HomeTracker`: learns where home is. `home/HomeFinder`: notices a finished house. `home/HomeScanner`: finds windows and doors.
+- `haunt/HauntDirector`: decides what happens and when.
+- `entity/`: behaviour of the monsters. `client/model/`: animations.
+- `tools/spec.py`: the 3D models. Change it, then run `python tools/build_models.py .` (needs numpy and pillow).
+- `tools/make_sounds.py`: makes all sounds. Run `python tools/make_sounds.py src/main/resources/assets/behindtheglass/sounds` (needs numpy, scipy and ffmpeg).
+
+All models, textures and sounds were made for this mod.

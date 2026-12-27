@@ -1,0 +1,103 @@
+# Behind the Glass
+
+Horror mod for Minecraft **1.21.1**, **NeoForge**, **Java 21**. Mod id `behindtheglass`, package `dev.danya.behindtheglass`.
+Monsters learn where a player lives, find the windows and doors, stalk first and attack later.
+Player-facing description, commands and config: see `README.md`.
+
+## Status
+
+`build` passes against the real game. The house scan, automatic home detection and `/behindtheglass debug` were checked on a headless game test server. The client has **never been started**, so models, particles, sounds and monsters are unchecked.
+
+1. Done: the build compiles without errors.
+2. Then start the client and go through "Test in game" below.
+3. When both work, replace this section with the current state.
+
+## Commands
+
+```bash
+./gradlew build        # jar goes to build/libs (Windows: gradlew.bat build)
+./gradlew runClient    # dev client
+./gradlew runServer    # dedicated server; run it after touching client or network code
+nix-shell -p jdk21 --run "./gradlew build"   # NixOS
+```
+
+There are no automated tests. A change is done when `build` passes and the behaviour was checked in game, or when you clearly say it was not checked.
+
+## Requirements from the author
+
+- The mod must be **very scary**. Tension comes from rare, uncertain moments mixed with jumpscares, not from constant noise.
+- **3D models only.** No flat pictures, no 2D jumpscare overlays.
+- Several different monsters. They stalk first, then attack.
+- Must work in singleplayer **and** multiplayer.
+- All models, textures and sounds are original. Do not copy characters or assets from other games.
+- It should run next to Create and Create Aeronautics. Do not depend on them.
+
+## Code map
+
+Paths are relative to `src/main/java/dev/danya/behindtheglass/`.
+
+| Path | Responsibility |
+| --- | --- |
+| `ModRegistry` | Entities, sounds, spawn eggs, creative tab, attributes |
+| `HauntConfig` | All config values (one COMMON file) |
+| `home/HomeTracker` | Scores places by beds, containers, doors and time spent |
+| `home/HomeFinder` | Checks what was built after 10 quiet seconds; a finished house becomes home at once |
+| `home/HomeScanner` | Flood fill of the house, returns a `HomeLayout` with windows, doors and roof |
+| `haunt/HauntDirector` | Per player: phases, timing, choosing and starting events |
+| `haunt/PlayerHaunt`, `HauntData` | Per-player memory, saved with the overworld |
+| `haunt/HauntCommands` | `/behindtheglass ...` debug commands |
+| `haunt/HouseDebug` | `/behindtheglass debug`: live view of the scan, with the reason for every ignored window or door |
+| `entity/HauntEntity` | Shared state machine: watch, vanish, hunt, break in, jumpscare |
+| `entity/TenantEntity`, `BentEntity`, `KnockerEntity` | What is special about each monster |
+| `util/Sight` | Line of sight that goes through glass |
+| `net/` | `ScarePayload`, `DreadPayload` (server to client) |
+| `client/ScareClient` | Camera grab, shake, FOV, fog, heartbeat |
+| `client/model/*Model` | Animations, written by hand |
+| `client/model/*Geometry` | **Generated**, see below |
+
+## Generated files: do not edit by hand
+
+| Output | Source | Command (from the project root) |
+| --- | --- | --- |
+| `client/model/*Geometry.java`, `textures/entity/*.png` | `tools/spec.py`, painting in `tools/build_models.py` | `python tools/build_models.py .` |
+| `sounds/*.ogg` | `tools/make_sounds.py` | `python tools/make_sounds.py src/main/resources/assets/behindtheglass/sounds` |
+
+Python needs numpy, pillow and scipy. The sound script also needs ffmpeg with libvorbis.
+
+## Rules that are easy to break
+
+- **Enum order matters.** `Action.isHunting()` and `HauntEvent.isHunt()` compare ordinals. Watching actions go before `HUNT`, normal events before `HUNT_TENANT`.
+- **Use `Sight`, not `hasLineOfSight()`.** Vanilla treats glass as a wall.
+- **Monsters must not appear while a player is looking.** Check `Sight.spotObserved()` before every spawn. The bedside visitor is the only exception.
+- **Leave with `vanish()`**, not `discard()`, so the exit is hidden or animated.
+- **Hitboxes stay under 1 block wide and 2 blocks high**, so monsters fit through doors. The models are bigger and stoop indoors.
+- **Models use 32 units per block**, not 16. `HauntRenderer.scale()` halves them.
+- **The face is far in front of the hitbox.** If you change a pose or the geometry, also check `facePosition()`, `scareDistance()` and `HauntDirector.leanSpot()`.
+- **Poses start from the rest pose.** `setupAnim` resets every part first. Fade actions with `blend(...)`, do not switch poses instantly.
+- **Monsters are never saved** (`shouldBeSaved()` is false). Anything that must survive a restart goes in `PlayerHaunt`, with `HauntData.setDirty()`.
+- **Keep client classes off the server.** Only `client/` may import `net.minecraft.client`. `ModNetwork` touches `ScareClient` only inside handler lambdas.
+- **Breaking blocks** needs the config option and `EventHooks.canEntityGrief()`.
+- **Private sounds** go through `HauntDirector.whisperTo()`. Sounds everybody should hear use `level.playSound(null, ...)`.
+- **The scan is limited** to 6000 cells and runs every 30 seconds per player near home. Do not run it every tick.
+
+## Adding things
+
+- **Sound:** `make_sounds.py`, `ModRegistry`, `sounds.json`, a subtitle in both language files.
+- **Event:** `HauntEvent`, a case in `HauntDirector.run()`, a weight in `pick()`. The debug command appears automatically.
+- **Monster:** `spec.py`, a palette in `build_models.py`, an entity and a model class, `ModRegistry`, `BehindTheGlassClient`, egg model, language files.
+- **Text:** always both `en_us.json` and `uk_ua.json`.
+
+## Test in game
+
+Use a new world with cheats, survival mode, night. Monsters do not attack in creative or on Peaceful.
+
+1. Stand inside a house with a roof, windows and a wooden door. Build or change something, wait 10 seconds, then run `/behindtheglass home` (no `sethome` needed). Flames must mark every window, blue flames every door to the outside.
+2. `event watch_window` while looking away: the Tenant's face is at the glass, not inside the wall. It leaves when you stare.
+3. `event watch_upper` with an upstairs window: the Bent hangs upside down and its hands touch the wall.
+4. `phase 3`, then `event knock`: open the door, and the ribs open right at eye level.
+5. `event hunt_tenant`, `hunt_bent`, `hunt_knocker`: they get in through glass or doors, and none gets stuck.
+6. Join a dedicated server with two players: no crash on start, private sounds reach only one player.
+
+## Style
+
+Java 21, four spaces, `this.` for fields and methods, no wildcard imports. Comments explain why, not what. Keep numbers that tune the scares in named constants or in the config.

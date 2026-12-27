@@ -1,0 +1,500 @@
+package dev.danya.behindtheglass.haunt;
+
+import dev.danya.behindtheglass.HauntConfig;
+import dev.danya.behindtheglass.ModRegistry;
+import dev.danya.behindtheglass.entity.Action;
+import dev.danya.behindtheglass.entity.BentEntity;
+import dev.danya.behindtheglass.entity.HauntEntity;
+import dev.danya.behindtheglass.entity.KnockerEntity;
+import dev.danya.behindtheglass.entity.TenantEntity;
+import dev.danya.behindtheglass.home.DoorSpot;
+import dev.danya.behindtheglass.home.HomeCandidate;
+import dev.danya.behindtheglass.home.HomeFinder;
+import dev.danya.behindtheglass.home.HomeLayout;
+import dev.danya.behindtheglass.home.HomeScanner;
+import dev.danya.behindtheglass.home.HomeTracker;
+import dev.danya.behindtheglass.home.WindowSpot;
+import dev.danya.behindtheglass.net.DreadPayload;
+import dev.danya.behindtheglass.util.Sight;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.EnumMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.event.entity.player.PlayerWakeUpEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+import org.jetbrains.annotations.Nullable;
+
+/** Decides, separately for every player, what happens and when. Long silence is part of the design. */
+public final class HauntDirector {
+    private record Task(long time, Runnable action) {}
+
+    private static final List<Task> TASKS = new ArrayList<>();
+    private static long ticks;
+
+    public static void register(IEventBus bus) {
+        bus.addListener(HauntDirector::onServerTick);
+        bus.addListener(HauntDirector::onWakeUp);
+        bus.addListener(HauntDirector::onServerStopped);
+    }
+
+    private static void onServerStopped(ServerStoppedEvent event) {
+        TASKS.clear();
+    }
+
+    private static void onServerTick(ServerTickEvent.Post event) {
+        ticks++;
+        if (!TASKS.isEmpty()) {
+            List<Task> due = new ArrayList<>();
+            for (Iterator<Task> it = TASKS.iterator(); it.hasNext(); ) {
+                Task task = it.next();
+                if (task.time <= ticks) {
+                    due.add(task);
+                    it.remove();
+                }
+            }
+            due.forEach(task -> task.action.run());
+        }
+        if (ticks % 10 != 0) return;
+        for (ServerPlayer player : List.copyOf(event.getServer().getPlayerList().getPlayers())) tick(player);
+    }
+
+    private static void later(int delay, Runnable action) {
+        TASKS.add(new Task(ticks + delay, action));
+    }
+
+    private static HauntData data(ServerPlayer player) {
+        return HauntData.get(player.server);
+    }
+
+    public static PlayerHaunt haunt(ServerPlayer player) {
+        return data(player).player(player.getUUID());
+    }
+
+    @Nullable
+    public static HomeLayout layoutFor(MinecraftServer server, @Nullable UUID player) {
+        return player == null ? null : HauntData.get(server).player(player).layout;
+    }
+
+    private static void tick(ServerPlayer player) {
+        ServerLevel level = player.serverLevel();
+        PlayerHaunt haunt = haunt(player);
+        long now = level.getGameTime();
+        // Before the spectator check: flying through the walls is the best way to look at the scan.
+        if (haunt.debug) HouseDebug.tick(player, haunt, ticks);
+        if (player.isSpectator() || !player.isAlive()) return;
+
+        if (ticks % 100 == 0) HomeTracker.sample(player, haunt);
+        HomeLayout.Readiness checked = HomeFinder.tick(player, haunt);
+        if (checked != null && haunt.debug) HouseDebug.checked(player, checked);
+        countNights(player, haunt, level);
+        if (now >= haunt.nextScan) {
+            haunt.nextScan = now + 600;
+            rescan(player, haunt);
+        }
+        if (ticks % 20 == 0) sendDread(player, level);
+
+        int phase = haunt.phase();
+        if (phase == 0 || !level.isNight() || level.getDifficulty() == Difficulty.PEACEFUL || player.isCreative()) {
+            haunt.nextEvent = -1;
+            haunt.sleepRolled = false;
+            return;
+        }
+        if (player.isSleeping()) {
+            maybeWake(player, haunt, phase);
+            return;
+        }
+        haunt.sleepRolled = false;
+        if (haunt.nextEvent < 0 || haunt.nextEvent - now > 24000) haunt.nextEvent = now + delay(player.getRandom(), phase) / 2;
+
+        // It knows when you usually go to bed.
+        long time = level.getDayTime() % 24000L;
+        long day = level.getDayTime() / 24000L;
+        if (phase >= 2 && haunt.bedtime >= 0 && Math.abs(time - haunt.bedtime) < 150 && haunt.lastBedtimeVisitDay != day && !monstersNear(player)) {
+            haunt.lastBedtimeVisitDay = day;
+            if (player.getRandom().nextBoolean() && run(player, HauntEvent.WATCH_WINDOW)) {
+                haunt.nextEvent = now + delay(player.getRandom(), phase);
+                return;
+            }
+        }
+
+        if (now < haunt.nextEvent) return;
+        haunt.nextEvent = now + delay(player.getRandom(), phase);
+        if (monstersNear(player)) return;
+        for (int attempt = 0; attempt < 4; attempt++) {
+            HauntEvent event = pick(player, haunt, phase);
+            if (event != null && run(player, event)) {
+                haunt.lastEvent = event;
+                return;
+            }
+        }
+    }
+
+    private static int delay(RandomSource random, int phase) {
+        int min = new int[] {0, 2400, 1800, 1300, 1000}[phase];
+        return (int) ((min + random.nextInt(min)) / HauntConfig.EVENT_RATE.get());
+    }
+
+    private static void countNights(ServerPlayer player, PlayerHaunt haunt, ServerLevel level) {
+        if (level.dimensionType().hasFixedTime()) return;
+        long day = level.getDayTime() / 24000L;
+        if (haunt.lastDay < 0 || day < haunt.lastDay) haunt.lastDay = day;
+        if (day == haunt.lastDay) return;
+        haunt.lastDay = day;
+        if (haunt.home() != null) haunt.nights++;
+        haunt.candidates.forEach(c -> c.score *= 0.97F);
+        haunt.candidates.removeIf(c -> c.score < 1);
+        data(player).setDirty();
+    }
+
+    /** Looks at the house again, because players rebuild. */
+    public static void rescan(ServerPlayer player, PlayerHaunt haunt) {
+        HomeCandidate home = haunt.homeNear(player, 64);
+        if (home == null) {
+            if (haunt.home() == null) haunt.layout = null;
+            return;
+        }
+        HomeLayout layout = home.lastInside == null ? null : HomeScanner.scan(player.serverLevel(), home.lastInside);
+        if (layout == null) layout = HomeScanner.scan(player.serverLevel(), home.center.above());
+        haunt.scanFailed = layout == null;
+        if (layout == null) return;
+        haunt.layout = layout;
+        if (!home.house && layout.readiness() == HomeLayout.Readiness.READY) {
+            home.house = true;
+            data(player).setDirty();
+        }
+    }
+
+    private static boolean monstersNear(ServerPlayer player) {
+        return !player.serverLevel().getEntitiesOfClass(HauntEntity.class, player.getBoundingBox().inflate(80)).isEmpty();
+    }
+
+    private static void sendDread(ServerPlayer player, ServerLevel level) {
+        float dread = 0;
+        for (HauntEntity monster : level.getEntitiesOfClass(HauntEntity.class, player.getBoundingBox().inflate(28))) {
+            if (monster.isHunting()) dread = Math.max(dread, 1 - Math.max(0, monster.distanceTo(player) - 4) / 26);
+        }
+        if (dread > 0) PacketDistributor.sendToPlayer(player, new DreadPayload(dread));
+    }
+
+    // ------------------------------------------------------------------ choosing
+
+    @Nullable
+    private static HauntEvent pick(ServerPlayer player, PlayerHaunt haunt, int phase) {
+        boolean home = haunt.homeNear(player, 48) != null && haunt.layout != null;
+        boolean inside = home && haunt.layout.contains(player.blockPosition());
+        Map<HauntEvent, Integer> weights = new EnumMap<>(HauntEvent.class);
+        if (inside) {
+            weights.put(HauntEvent.ROOF_STEPS, phase == 1 ? 10 : 5);
+            weights.put(HauntEvent.TAP, phase == 1 ? 10 : 4);
+            if (phase >= 2) {
+                weights.put(HauntEvent.WATCH_WINDOW, 12);
+                weights.put(HauntEvent.WATCH_UPPER, 7);
+                weights.put(HauntEvent.BREATH, 3);
+                weights.put(HauntEvent.KNOCK, phase == 2 ? 3 : 9);
+            }
+        } else {
+            weights.put(HauntEvent.FOOTSTEPS, 8);
+            weights.put(HauntEvent.FIGURE, 9);
+            if (phase >= 2) weights.put(HauntEvent.BREATH, 4);
+            if (phase >= 2 && home) weights.put(HauntEvent.WATCH_FROM_INSIDE, 12);
+        }
+        if (phase >= 3) {
+            int hunt = phase == 4 ? 9 : 2;
+            weights.put(HauntEvent.HUNT_TENANT, hunt);
+            weights.put(HauntEvent.HUNT_BENT, hunt);
+            if (inside) weights.put(HauntEvent.HUNT_KNOCKER, hunt);
+        }
+        weights.remove(haunt.lastEvent);
+        int total = weights.values().stream().mapToInt(Integer::intValue).sum();
+        if (total == 0) return null;
+        int roll = player.getRandom().nextInt(total);
+        for (Map.Entry<HauntEvent, Integer> entry : weights.entrySet()) {
+            roll -= entry.getValue();
+            if (roll < 0) return entry.getKey();
+        }
+        return null;
+    }
+
+    /** Returns false if the event is not possible right now. Also used by the debug command. */
+    public static boolean run(ServerPlayer player, HauntEvent event) {
+        PlayerHaunt haunt = haunt(player);
+        HomeLayout layout = haunt.homeNear(player, 64) == null ? null : haunt.layout;
+        boolean done = switch (event) {
+            case ROOF_STEPS -> roofSteps(player, layout);
+            case TAP -> tap(player, layout);
+            case FOOTSTEPS -> footsteps(player);
+            case BREATH -> breath(player);
+            case FIGURE -> figure(player);
+            case WATCH_WINDOW -> watchWindow(player, layout, false);
+            case WATCH_UPPER -> watchUpper(player, layout);
+            case WATCH_FROM_INSIDE -> watchFromInside(player, layout);
+            case KNOCK -> knock(player, haunt, layout, false);
+            case HUNT_TENANT -> watchWindow(player, layout, true) || huntFromDark(player, ModRegistry.TENANT.get());
+            case HUNT_BENT -> huntFromDark(player, ModRegistry.BENT.get());
+            case HUNT_KNOCKER -> knock(player, haunt, layout, true);
+        };
+        if (done && event.isHunt()) {
+            haunt.calmDown();
+            data(player).setDirty();
+        }
+        return done;
+    }
+
+    // ------------------------------------------------------------------ sounds only one player hears
+
+    public static void whisperTo(ServerPlayer player, SoundEvent sound, Vec3 pos, float volume, float pitch) {
+        player.connection.send(new ClientboundSoundPacket(BuiltInRegistries.SOUND_EVENT.wrapAsHolder(sound), SoundSource.HOSTILE,
+                pos.x, pos.y, pos.z, volume, pitch, player.getRandom().nextLong()));
+    }
+
+    private static boolean roofSteps(ServerPlayer player, @Nullable HomeLayout layout) {
+        if (layout == null || layout.roof().isEmpty()) return false;
+        RandomSource random = player.getRandom();
+        Vec3 from = Vec3.atCenterOf(layout.roof().get(random.nextInt(layout.roof().size())));
+        // Walks from a random corner to the spot right above the player and stops there.
+        Vec3 to = new Vec3(player.getX(), from.y, player.getZ());
+        int steps = 6 + random.nextInt(5);
+        for (int i = 0; i < steps; i++) {
+            Vec3 pos = from.lerp(to, (double) i / (steps - 1));
+            later(i * 14 + random.nextInt(4), () -> whisperTo(player, ModRegistry.ROOF_STEPS.get(), pos, 1.0F, 0.9F + random.nextFloat() * 0.15F));
+        }
+        if (random.nextInt(3) == 0) later(steps * 14 + 60, () -> whisperTo(player, ModRegistry.SCRATCH.get(), to, 1.0F, 1.0F));
+        return true;
+    }
+
+    private static boolean tap(ServerPlayer player, @Nullable HomeLayout layout) {
+        if (layout == null) return false;
+        WindowSpot window = layout.windows().stream().filter(WindowSpot::glass)
+                .min(Comparator.comparingDouble(w -> w.center().distSqr(player.blockPosition()))).orElse(null);
+        if (window == null) return false;
+        whisperTo(player, ModRegistry.TAP_GLASS.get(), Vec3.atCenterOf(window.center()), 1.0F, 1.0F);
+        return true;
+    }
+
+    private static Vec3 behind(ServerPlayer player, double distance) {
+        Vec3 look = Vec3.directionFromRotation(0, player.getYRot());
+        return player.position().subtract(look.scale(distance));
+    }
+
+    private static boolean footsteps(ServerPlayer player) {
+        for (int i = 0; i < 9; i++) {
+            int step = i;
+            later(i * 9, () -> {
+                // They only move while you move.
+                if (step < 3 || player.getKnownMovement().horizontalDistanceSqr() > 0.002) {
+                    whisperTo(player, ModRegistry.FOOTSTEP.get(), behind(player, 7 - step * 0.55), 0.9F, 0.85F + player.getRandom().nextFloat() * 0.1F);
+                }
+            });
+        }
+        return true;
+    }
+
+    private static boolean breath(ServerPlayer player) {
+        SoundEvent sound = player.getRandom().nextInt(3) == 0 ? ModRegistry.WHISPER.get() : ModRegistry.BREATH.get();
+        whisperTo(player, sound, behind(player, 0.8).add(0, 1.6, 0), 0.8F, 1.0F);
+        return true;
+    }
+
+    // ------------------------------------------------------------------ somebody is there
+
+    @Nullable
+    private static <T extends HauntEntity> T spawn(ServerPlayer player, EntityType<T> type, Vec3 pos, Vec3 lookAt, Action action) {
+        T monster = type.create(player.serverLevel());
+        if (monster == null) return null;
+        float yaw = (float) (Mth.atan2(lookAt.z - pos.z, lookAt.x - pos.x) * Mth.RAD_TO_DEG) - 90;
+        monster.moveTo(pos.x, pos.y, pos.z, yaw, 0);
+        monster.setYHeadRot(yaw);
+        monster.setYBodyRot(yaw);
+        monster.setVictim(player);
+        monster.setAction(action);
+        return player.serverLevel().addFreshEntity(monster) ? monster : null;
+    }
+
+    private static boolean figure(ServerPlayer player) {
+        ServerLevel level = player.serverLevel();
+        RandomSource random = player.getRandom();
+        for (int i = 0; i < 24; i++) {
+            double angle = random.nextDouble() * Math.PI * 2;
+            double distance = 26 + random.nextDouble() * 16;
+            BlockPos column = BlockPos.containing(player.getX() + Math.cos(angle) * distance, player.getY(), player.getZ() + Math.sin(angle) * distance);
+            if (!level.isLoaded(column)) continue;
+            BlockPos ground = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column);
+            Vec3 pos = Vec3.atBottomCenterOf(ground);
+            if (Math.abs(ground.getY() - player.getY()) > 14 || !level.getFluidState(ground.below()).isEmpty()) continue;
+            if (Sight.spotObserved(level, pos) || !Sight.clear(level, player.getEyePosition(), pos.add(0, 2, 0))) continue;
+            return spawn(player, ModRegistry.TENANT.get(), pos, player.position(), Action.STAND) != null;
+        }
+        return false;
+    }
+
+    /** Leaning forward, the face is 1.5 blocks in front of the feet. So it stands that far away, with its nose on the glass. */
+    @Nullable
+    static Vec3 leanSpot(ServerLevel level, BlockPos pane, Direction side, int floorY) {
+        Vec3 out = Vec3.atLowerCornerOf(side.getNormal());
+        Vec3 spot = Vec3.atBottomCenterOf(pane).add(out.scale(2.05));
+        for (int dy : new int[] {0, -1, 1}) {
+            BlockPos feet = BlockPos.containing(spot.x, floorY + dy, spot.z);
+            boolean ground = !level.getBlockState(feet.below()).getCollisionShape(level, feet.below()).isEmpty();
+            boolean space = level.getBlockState(feet).getCollisionShape(level, feet).isEmpty()
+                    && level.getBlockState(feet.above()).getCollisionShape(level, feet.above()).isEmpty();
+            if (ground && space && pane.getY() >= feet.getY()) return new Vec3(spot.x, feet.getY(), spot.z);
+        }
+        return null;
+    }
+
+    private static boolean watchWindow(ServerPlayer player, @Nullable HomeLayout layout, boolean thenAttack) {
+        if (layout == null || !layout.contains(player.blockPosition())) return false;
+        ServerLevel level = player.serverLevel();
+        List<WindowSpot> windows = new ArrayList<>(layout.windows().stream()
+                .filter(w -> w.reachableFromGround() && w.center().closerThan(player.blockPosition(), 18)).toList());
+        windows.sort(Comparator.comparingDouble(w -> w.center().distSqr(player.blockPosition()) * (0.6 + player.getRandom().nextDouble())));
+        for (WindowSpot window : windows) {
+            Vec3 pos = leanSpot(level, window.center(), window.out(), window.stand().getY());
+            if (pos == null || Sight.spotObserved(level, pos)) continue;
+            TenantEntity tenant = spawn(player, ModRegistry.TENANT.get(), pos, player.position(), Action.GLASS);
+            if (tenant == null) return false;
+            tenant.setWindow(window, thenAttack);
+            return true;
+        }
+        return false;
+    }
+
+    private static boolean watchUpper(ServerPlayer player, @Nullable HomeLayout layout) {
+        if (layout == null || !layout.contains(player.blockPosition())) return false;
+        ServerLevel level = player.serverLevel();
+        for (WindowSpot window : layout.windows()) {
+            if (window.reachableFromGround() || !window.center().closerThan(player.blockPosition(), 16)) continue;
+            Vec3 pos = Vec3.atBottomCenterOf(window.outsideCell()).add(Vec3.atLowerCornerOf(window.out().getNormal()).scale(0.1));
+            if (Sight.spotObserved(level, pos)) continue;
+            BentEntity bent = spawn(player, ModRegistry.BENT.get(), pos, Vec3.atCenterOf(window.inside()), Action.CLING);
+            if (bent == null) return false;
+            bent.setNoGravity(true);
+            bent.setWindow(window, false);
+            return true;
+        }
+        return false;
+    }
+
+    private static boolean watchFromInside(ServerPlayer player, @Nullable HomeLayout layout) {
+        if (layout == null || layout.contains(player.blockPosition())) return false;
+        ServerLevel level = player.serverLevel();
+        for (WindowSpot window : layout.windows()) {
+            Vec3 inside = Vec3.atBottomCenterOf(window.inside());
+            double distance = inside.distanceTo(player.position());
+            if (!window.glass() || distance < 11 || distance > 48) continue;
+            // The player must be on the outer side of this wall.
+            if (player.position().subtract(inside).dot(Vec3.atLowerCornerOf(window.out().getNormal())) < 4) continue;
+            BlockPos floor = HomeScanner.floorBelow(level, window.inside());
+            Vec3 pos = window.center().getY() - floor.getY() > 2 ? null : leanSpot(level, window.center(), window.out().getOpposite(), floor.getY());
+            if (pos == null || Sight.spotObserved(level, pos)) continue;
+            TenantEntity tenant = spawn(player, ModRegistry.TENANT.get(), pos, player.position(), Action.GLASS);
+            if (tenant == null) return false;
+            tenant.setInsideHome(window);
+            return true;
+        }
+        return false;
+    }
+
+    private static boolean knock(ServerPlayer player, PlayerHaunt haunt, @Nullable HomeLayout layout, boolean breakIn) {
+        HomeCandidate home = haunt.home();
+        if (layout == null || home == null || !layout.contains(player.blockPosition())) return false;
+        ServerLevel level = player.serverLevel();
+        // The door you use most often.
+        DoorSpot door = layout.doors().stream().max(Comparator.comparingInt(d -> home.doorUses.getOrDefault(d.pos(), 0))).orElse(null);
+        if (door == null || !door.pos().closerThan(player.blockPosition(), 28)) return false;
+        Vec3 pos = Vec3.atBottomCenterOf(door.stand());
+        if (haunt.phase() <= 2 && !breakIn) {
+            // Early on there is nobody behind the door. That comes later.
+            Vec3 sound = Vec3.atCenterOf(door.pos());
+            level.playSound(null, sound.x, sound.y, sound.z, ModRegistry.KNOCK_SOFT.get(), SoundSource.HOSTILE, 1.5F, 1.0F);
+            return true;
+        }
+        if (Sight.spotObserved(level, pos)) return false;
+        KnockerEntity knocker = spawn(player, ModRegistry.KNOCKER.get(), pos, Vec3.atCenterOf(door.pos()), Action.KNOCK);
+        if (knocker == null) return false;
+        knocker.setDoor(door, breakIn);
+        return true;
+    }
+
+    private static boolean huntFromDark(ServerPlayer player, EntityType<? extends HauntEntity> type) {
+        ServerLevel level = player.serverLevel();
+        RandomSource random = player.getRandom();
+        for (int i = 0; i < 40; i++) {
+            double angle = random.nextDouble() * Math.PI * 2;
+            double distance = 18 + random.nextDouble() * 12;
+            BlockPos column = BlockPos.containing(player.getX() + Math.cos(angle) * distance, player.getY(), player.getZ() + Math.sin(angle) * distance);
+            if (!level.isLoaded(column)) continue;
+            BlockPos ground = level.canSeeSky(player.blockPosition()) || Math.abs(level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column).getY() - player.getY()) < 10
+                    ? level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column) : null;
+            if (ground == null || !level.getFluidState(ground.below()).isEmpty()) continue;
+            Vec3 pos = Vec3.atBottomCenterOf(ground);
+            if (Sight.spotObserved(level, pos)) continue;
+            HauntEntity monster = spawn(player, type, pos, player.position(), Action.HUNT);
+            if (monster == null) return false;
+            whisperTo(player, (type == ModRegistry.BENT.get() ? ModRegistry.SCREECH : ModRegistry.STINGER).get(), pos.add(0, 1, 0), 2.0F, 0.7F);
+            return true;
+        }
+        return false;
+    }
+
+    // ------------------------------------------------------------------ sleeping
+
+    /** You wake up in the middle of the night, and it is in the room. */
+    private static void maybeWake(ServerPlayer player, PlayerHaunt haunt, int phase) {
+        if (haunt.sleepRolled || player.getSleepTimer() < 50) return;
+        haunt.sleepRolled = true;
+        if (phase < 3 || !HauntConfig.SLEEP_SCARES.get() || player.getRandom().nextInt(5) != 0) return;
+        player.stopSleepInBed(true, true);
+        later(6, () -> visitBed(player));
+    }
+
+    private static void onWakeUp(PlayerWakeUpEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || event.wakeImmediately() || !HauntConfig.SLEEP_SCARES.get()) return;
+        if (haunt(player).phase() >= 2 && player.getRandom().nextInt(6) == 0) {
+            whisperTo(player, ModRegistry.BREATH.get(), behind(player, 0.6).add(0, 1, 0), 1.0F, 0.9F);
+        }
+    }
+
+    public static boolean visitBed(ServerPlayer player) {
+        if (!player.isAlive()) return false;
+        ServerLevel level = player.serverLevel();
+        BlockPos base = player.blockPosition();
+        List<BlockPos> spots = new ArrayList<>();
+        for (BlockPos pos : BlockPos.betweenClosed(base.offset(-3, -1, -3), base.offset(3, 1, 3))) {
+            double distance = Math.sqrt(pos.distSqr(base));
+            if (distance < 1.9 || distance > 3.7) continue;
+            if (!level.getBlockState(pos).getCollisionShape(level, pos).isEmpty() || !level.getBlockState(pos.above()).getCollisionShape(level, pos.above()).isEmpty()) continue;
+            if (level.getBlockState(pos.below()).getCollisionShape(level, pos.below()).isEmpty()) continue;
+            if (Sight.clear(level, player.getEyePosition(), Vec3.atCenterOf(pos.above()))) spots.add(pos.immutable());
+        }
+        if (spots.isEmpty()) return false;
+        Vec3 pos = Vec3.atBottomCenterOf(spots.get(player.getRandom().nextInt(spots.size())));
+        TenantEntity tenant = spawn(player, ModRegistry.TENANT.get(), pos, player.position(), Action.STAND);
+        if (tenant == null) return false;
+        tenant.setBedside();
+        return true;
+    }
+
+    private HauntDirector() {}
+}
