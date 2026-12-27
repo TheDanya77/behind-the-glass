@@ -1,6 +1,7 @@
 package dev.danya.behindtheglass;
 
 import dev.danya.behindtheglass.entity.BentEntity;
+import dev.danya.behindtheglass.entity.GallowsEntity;
 import dev.danya.behindtheglass.entity.KnockerEntity;
 import dev.danya.behindtheglass.entity.MaulerEntity;
 import dev.danya.behindtheglass.entity.RipperEntity;
@@ -43,6 +44,10 @@ public final class ModRegistry {
     public static final DeferredHolder<EntityType<?>, EntityType<MaulerEntity>> MAULER = ENTITIES.register("mauler",
             () -> EntityType.Builder.<MaulerEntity>of(MaulerEntity::new, MobCategory.MONSTER).sized(0.6F, 1.95F).eyeHeight(1.7F)
                     .clientTrackingRange(10).updateInterval(1).build("mauler"));
+    /** The size is only a marker on the ground. The boxes that can be hit are parts of the entity. */
+    public static final DeferredHolder<EntityType<?>, EntityType<GallowsEntity>> GALLOWS = ENTITIES.register("gallows",
+            () -> EntityType.Builder.<GallowsEntity>of(GallowsEntity::new, MobCategory.MONSTER).sized(1.0F, 2.0F).eyeHeight(33.0F).fireImmune()
+                    .clientTrackingRange(20).updateInterval(1).build("gallows"));
 
     public static final DeferredHolder<SoundEvent, SoundEvent> TAP_GLASS = sound("tap_glass");
     public static final DeferredHolder<SoundEvent, SoundEvent> GLASS_SQUEAK = sound("glass_squeak");
@@ -59,6 +64,11 @@ public final class ModRegistry {
     public static final DeferredHolder<SoundEvent, SoundEvent> MAULER_STEP = sound("mauler_step");
     public static final DeferredHolder<SoundEvent, SoundEvent> MAULER_GROWL = sound("mauler_growl");
     public static final DeferredHolder<SoundEvent, SoundEvent> MAULER_HOWL = sound("mauler_howl");
+    public static final DeferredHolder<SoundEvent, SoundEvent> GALLOWS_STEP = sound("gallows_step");
+    public static final DeferredHolder<SoundEvent, SoundEvent> GALLOWS_CALL = sound("gallows_call");
+    public static final DeferredHolder<SoundEvent, SoundEvent> GALLOWS_REACH = sound("gallows_reach");
+    public static final DeferredHolder<SoundEvent, SoundEvent> GALLOWS_GRAB = sound("gallows_grab");
+    public static final DeferredHolder<SoundEvent, SoundEvent> GALLOWS_EAT = sound("gallows_eat");
     public static final DeferredHolder<SoundEvent, SoundEvent> BREATH = sound("breath");
     public static final DeferredHolder<SoundEvent, SoundEvent> WHISPER = sound("whisper");
     public static final DeferredHolder<SoundEvent, SoundEvent> BONE_CRACK = sound("bone_crack");
@@ -71,6 +81,7 @@ public final class ModRegistry {
     public static final DeferredHolder<SoundEvent, SoundEvent> SCARE_KNOCKER = sound("scare_knocker");
     public static final DeferredHolder<SoundEvent, SoundEvent> SCARE_RIPPER = sound("scare_ripper");
     public static final DeferredHolder<SoundEvent, SoundEvent> SCARE_MAULER = sound("scare_mauler");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SCARE_GALLOWS = sound("scare_gallows");
     public static final DeferredHolder<SoundEvent, SoundEvent> STINGER = sound("stinger");
     public static final DeferredHolder<SoundEvent, SoundEvent> VANISH = sound("vanish");
     public static final DeferredHolder<SoundEvent, SoundEvent> HEARTBEAT = sound("heartbeat");
@@ -85,6 +96,8 @@ public final class ModRegistry {
             () -> new DeferredSpawnEggItem(RIPPER, 0x5D5654, 0x6E130E, new Item.Properties()));
     public static final DeferredItem<Item> MAULER_EGG = ITEMS.register("mauler_spawn_egg",
             () -> new DeferredSpawnEggItem(MAULER, 0x151517, 0xC81A14, new Item.Properties()));
+    public static final DeferredItem<Item> GALLOWS_EGG = ITEMS.register("gallows_spawn_egg",
+            () -> new DeferredSpawnEggItem(GALLOWS, 0x2C2822, 0xE8C860, new Item.Properties()));
 
     static {
         TABS.register("main", () -> CreativeModeTab.builder()
@@ -96,6 +109,7 @@ public final class ModRegistry {
                     out.accept(KNOCKER_EGG.get());
                     out.accept(RIPPER_EGG.get());
                     out.accept(MAULER_EGG.get());
+                    out.accept(GALLOWS_EGG.get());
                 })
                 .build());
     }
@@ -118,6 +132,7 @@ public final class ModRegistry {
         event.put(KNOCKER.get(), KnockerEntity.createAttributes().build());
         event.put(RIPPER.get(), RipperEntity.createAttributes().build());
         event.put(MAULER.get(), MaulerEntity.createAttributes().build());
+        event.put(GALLOWS.get(), GallowsEntity.createAttributes().build());
     }
 
     private ModRegistry() {}

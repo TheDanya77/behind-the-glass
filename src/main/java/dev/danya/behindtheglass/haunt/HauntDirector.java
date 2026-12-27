@@ -4,6 +4,7 @@ import dev.danya.behindtheglass.HauntConfig;
 import dev.danya.behindtheglass.ModRegistry;
 import dev.danya.behindtheglass.entity.Action;
 import dev.danya.behindtheglass.entity.BentEntity;
+import dev.danya.behindtheglass.entity.GallowsEntity;
 import dev.danya.behindtheglass.entity.HauntEntity;
 import dev.danya.behindtheglass.entity.KnockerEntity;
 import dev.danya.behindtheglass.entity.TenantEntity;
@@ -59,6 +60,10 @@ public final class HauntDirector {
     private static final double TREE_MAX = 32;
     /** Far enough to hear it and see it come running on four legs. */
     private static final double MAULER_DISTANCE = 44;
+    /** It should be a shape behind the trees first. Not further, because the world has to be loaded there. */
+    private static final double GALLOWS_DISTANCE = 62;
+    private static final double GALLOWS_WATCH_DISTANCE = 78;
+    private static final double GALLOWS_DREAD = 90;
     /** Watchers stand at least this far apart. */
     private static final double TREE_GAP = 4;
     /** Those that dig get down by themselves, so they may also start far above. */
@@ -204,9 +209,13 @@ public final class HauntDirector {
     private static void sendDread(ServerPlayer player, ServerLevel level) {
         float dread = 0;
         for (HauntEntity monster : level.getEntitiesOfClass(HauntEntity.class, player.getBoundingBox().inflate(28))) {
-            if (monster.isHunting()) dread = Math.max(dread, 1 - Math.max(0, monster.distanceTo(player) - 4) / 26);
+            if (monster.isHunting() && !(monster instanceof GallowsEntity)) dread = Math.max(dread, 1 - Math.max(0, monster.distanceTo(player) - 4) / 26);
         }
-        if (dread > 0) PacketDistributor.sendToPlayer(player, new DreadPayload(dread));
+        float fog = dread;
+        for (GallowsEntity giant : level.getEntitiesOfClass(GallowsEntity.class, player.getBoundingBox().inflate(GALLOWS_DREAD))) {
+            if (giant.isHunting()) dread = Math.max(dread, (float) Mth.clamp(1 - giant.distanceTo(player) / GALLOWS_DREAD, 0, 1));
+        }
+        if (dread > 0) PacketDistributor.sendToPlayer(player, new DreadPayload(dread, fog));
     }
 
     // ------------------------------------------------------------------ choosing
@@ -233,6 +242,7 @@ public final class HauntDirector {
             weights.put(HauntEvent.WATCH_TREES, 8);
             if (phase >= 2) weights.put(HauntEvent.WATCH_TREES_GROUP, 5);
             if (phase >= 2) weights.put(HauntEvent.BREATH, 4);
+            if (phase >= 2) weights.put(HauntEvent.WATCH_GALLOWS, 3);
             if (phase >= 2 && home) weights.put(HauntEvent.WATCH_FROM_INSIDE, 12);
         }
         if (phase >= 3) {
@@ -241,6 +251,8 @@ public final class HauntDirector {
             weights.put(HauntEvent.HUNT_BENT, hunt);
             weights.put(HauntEvent.HUNT_RIPPER, phase == 4 ? 7 : 1);
             if (phase == 4) weights.put(HauntEvent.HUNT_MAULER, 6);
+            // Rare. It flattens whatever it walks over.
+            if (phase == 4) weights.put(HauntEvent.HUNT_GALLOWS, 2);
             if (inside) weights.put(HauntEvent.HUNT_KNOCKER, hunt);
         }
         weights.remove(haunt.lastEvent);
@@ -266,6 +278,7 @@ public final class HauntDirector {
             case FIGURE -> figure(player);
             case WATCH_TREES -> watchTrees(player, layout, 1);
             case WATCH_TREES_GROUP -> watchTrees(player, layout, 4);
+            case WATCH_GALLOWS -> gallows(player, GALLOWS_WATCH_DISTANCE, Action.STAND);
             case WATCH_WINDOW -> watchWindow(player, layout, false);
             case WATCH_UPPER -> watchUpper(player, layout);
             case WATCH_FROM_INSIDE -> watchFromInside(player, layout);
@@ -275,6 +288,7 @@ public final class HauntDirector {
             case HUNT_KNOCKER -> knock(player, haunt, layout, true);
             case HUNT_RIPPER -> huntFromDark(player, ModRegistry.RIPPER.get());
             case HUNT_MAULER -> huntFromDark(player, ModRegistry.MAULER.get());
+            case HUNT_GALLOWS -> gallows(player, GALLOWS_DISTANCE, Action.HUNT);
         };
         if (done && event.isHunt()) {
             haunt.calmDown();
@@ -549,6 +563,28 @@ public final class HauntDirector {
             if (monster == null) return false;
             boolean howls = type == ModRegistry.MAULER.get();
             whisperTo(player, arrivalSound(type), pos.add(0, 1, 0), howls ? 8.0F : 2.0F, howls ? 1.0F : 0.7F);
+            return true;
+        }
+        return false;
+    }
+
+    /** Behind the player, on land that is about as high as theirs. */
+    private static boolean gallows(ServerPlayer player, double from, Action action) {
+        ServerLevel level = player.serverLevel();
+        RandomSource random = player.getRandom();
+        for (int i = 0; i < 60; i++) {
+            double angle = random.nextDouble() * Math.PI * 2;
+            double distance = from + random.nextDouble() * 14;
+            BlockPos column = BlockPos.containing(player.getX() + Math.cos(angle) * distance, player.getY(), player.getZ() + Math.sin(angle) * distance);
+            if (!level.isLoaded(column)) continue;
+            Vec3 pos = Vec3.atBottomCenterOf(level.getHeightmapPos(Heightmap.Types.OCEAN_FLOOR, column));
+            if (pos.y - player.getY() > 35 || player.getY() - pos.y > DIGGER_MAX_DEPTH) continue;
+            // It is visible above the trees, so the ground alone says nothing.
+            boolean observed = false;
+            for (int height = 0; height <= 48 && !observed; height += 12) observed = Sight.spotObserved(level, pos.add(0, height, 0));
+            if (observed) continue;
+            if (spawn(player, ModRegistry.GALLOWS.get(), pos, player.position(), action) == null) return false;
+            if (action == Action.HUNT) whisperTo(player, ModRegistry.GALLOWS_CALL.get(), pos.add(0, 33, 0), 9, 0.8F);
             return true;
         }
         return false;

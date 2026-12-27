@@ -21,7 +21,8 @@ PAL=dict(tenant=dict(hi='b9b2a4',mid='8a8377',lo='4a4541',vein='4b4a5c',blood='4
          bent=dict(hi='c0a99a',mid='8f7268',lo='4b302c',vein='5a2b35',blood='5c120f',grime='1a100d'),
          knocker=dict(hi='94907c',mid='6a6858',lo='35352c',vein='3a4038',blood='55130f',grime='12120e'),
          ripper=dict(hi='a89f98',mid='5d5654',lo='262122',vein='5a2a2a',blood='38100e',grime='0d0a0a'),
-         mauler=dict(hi='6a6866',mid='232224',lo='0b0b0d',vein='1a1416',blood='3a0a0a',grime='060607'))
+         mauler=dict(hi='6a6866',mid='232224',lo='0b0b0d',vein='1a1416',blood='3a0a0a',grime='060607'),
+         gallows=dict(hi='7d725c',mid='3f392f',lo='1a1713',vein='2c1f1c',blood='3a1210',grime='0b0a08'))
 def paint(model,c,face,p,uv,wh):
     """p: local 3d positions per texel, uv: 0..1 on face, wh: face size in texels"""
     P=PAL[model]; m=c['mat']; n=fbm(p+hash(model)%1*0+len(model)*5,.22); fine=rng.random(n.shape)
@@ -62,6 +63,7 @@ def paint(model,c,face,p,uv,wh):
         if face=='u': col=mix(col,C(P['hi']),.12)
     elif m=='claw': col=mix(C('2a0606')*np.ones(n.shape+(3,)),C('9c120e'),np.clip(1.1*np.sin(np.pi*np.clip(y,0,1))+.8*(n-.5),0,1))
     elif m=='redeye': col=C('ff5a40')*np.ones(n.shape+(3,))
+    elif m=='lamp': col=C('f0d98a')*np.ones(n.shape+(3,))
     elif m=='eye': col=C('d9d3c4')*np.ones(n.shape+(3,))
     e=np.zeros(n.shape+(4,))
     if m=='eye':
@@ -70,6 +72,7 @@ def paint(model,c,face,p,uv,wh):
             e[...,:3]=C('4a4438'); e[...,3]=255; col[Y==2]=C('8a4a40'); e[Y==2,:3]=C('241210'); e[pup]=(0,0,0,0); col[pup]=C('040303')
         else: col*=.35
     if m=='glint': col=C('f0e6cc')*np.ones(n.shape+(3,)); e[...,:3]=C('d8c9a0'); e[...,3]=255 if face=='n' else 0; e[...,:3]*=(face=='n')
+    if m=='lamp': e[...,:3]=C('e0a838') if face=='n' else C('5a3c10'); e[...,3]=255
     if m=='claw': e[...,:3]=C('1c0302'); e[...,3]=255
     if m=='redeye':
         e[...,:3]=C('ff2a18') if face=='n' else C('7a0c06'); e[...,3]=255

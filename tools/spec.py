@@ -242,4 +242,45 @@ def mauler():
             d=b.part(f'ct{i}_{s}',(0,5,0),(30,0,0)); d.box(-.5,-.4,-.5,1,6,1,'claw',g=.1)
         t=h.part(f'th_{s}',(-4*k,1,-2),(-26,0,42*k)); t.box(-1.5,-1,-1.5,3,6,3,'fur'); u=t.part(f'tc_{s}',(0,4.5,0),(18,0,-26*k)); u.box(-1,-.5,-1,2,5,2,'claw').box(-.5,4,-.5,1,3,1,'claw')
     return root
-MODELS=dict(tenant=(tenant,256),bent=(bent,256),knocker=(knocker,256),ripper=(ripper,256),mauler=(mauler,256))
+def gallows():
+    """4 units per block, because it is 50 blocks tall. Legs and the grabbing tentacle (g0..) are placed by GallowsModel."""
+    from math import sin,cos,radians as rad
+    r=random.Random(77); root=P('root',(0,24,0))
+    hd=root.part('head',(0,-132,0))
+    hd.box(-17,-16,-15,34,30,32,'skin').box(-13,-21,-11,26,8,25,'skin').box(-20,-10,-9,40,20,22,'skin').box(-13,12,-11,26,7,23,'skin').box(-13,-11,14,26,22,7,'skin')
+    for i in range(16):
+        a=r.uniform(0,360); h=r.uniform(-13,11); w=r.randint(6,11); hd.box(sin(rad(a))*17-w/2,h-w/2,abs(cos(rad(a)))*15+1-w/2,w,w,w,'skin',g=-.2)
+    hd.box(-10,-8,-17,20,18,3,'throat').box(-6,-5,-17.6,12,12,1,'void')
+    for k in range(12): a=k*30; hd.box(sin(rad(a))*7.6-1,1-cos(rad(a))*7.6-1,-19,2,2,3,'teeth',g=-.2)
+    for x,y,s in ((-13,-9,3),(-9,-13,2),(-4,-14,3),(2,-13,2),(6,-14,3),(11,-10,3),(14,-5,2),(-16,-4,2),(-12,-14,1),(10,-14,1)): hd.box(x-s/2,y-s/2,-16.6,s,s,3,'lamp')
+    for i in range(6):
+        a=i*60+30; p=hd.part(f'petal_{i}',(sin(rad(a))*10.5,1-cos(rad(a))*10.5,-16.5),(0,0,a))
+        p.box(-5.5,-1,-2,11,6,3,'skin').box(-4,4.5,-1.6,8,4,2,'raw').box(-2,8,-1.2,4,3,1,'raw')
+        for t in (-4,-1.5,1,3.4): p.box(t-.5,1.5,.6,1,1,4,'teeth',g=.1)
+        for t in (-2.4,1.2): p.box(t-.5,5.5,.2,1,1,3,'teeth',g=.1)
+    for i in range(22):
+        ring=0 if i<7 else 1 if i<15 else 2; n=(7,8,7)[ring]; a=(i-(0,7,15)[ring])*360/n+ring*23; rad0=(6,13,16)[ring]; tilt=(14,38,68)[ring]
+        if ring==2 and cos(rad(a))>.75: a+=60
+        par=hd.part(f't{i}_0',(sin(rad(a+180))*rad0,(-18,-14,-5)[ring],cos(rad(a+180))*rad0*.8),(tilt,a,0))
+        for j in range(5):
+            w=(5,4,3,2,1)[j]; l=(10,10,10,9,9)[j]+(ring==0)*r.randint(0,2)
+            if j: par=par.part(f't{i}_{j}',(0,-pl+.6,0),(r.uniform(-14,10),0,r.uniform(-12,12)))
+            par.box(-w/2,-l,-w/2,w,l,w,'skin',grime=.0); pl=l
+    for i in range(8):
+        a=i*45+22; par=hd.part(f's{i}_0',(sin(rad(a))*10,16,cos(rad(a))*9),(0,0,0))
+        for j in range(3):
+            w=(3,2,1)[j]
+            if j: par=par.part(f's{i}_{j}',(0,8.5,0),(r.uniform(-8,8),0,r.uniform(-8,8)))
+            par.box(-w/2,0,-w/2,w,9,w,'raw' if i%3==0 else 'skin')
+    for i,a in enumerate((38,90,142,-142,-90,-38)):
+        th=root.part(f'thigh_{i}',(-sin(rad(a))*12,-124,-cos(rad(a))*12),(100,0,0))
+        th.box(-5.5,-5,-5.5,11,14,11,'skin').box(-4.5,8,-4.5,9,36,9,'skin').box(-3.5,43,-3.5,7,30,7,'skin').box(-4.5,70,-4.5,9,9,9,'skin',g=.2)
+        for k in range(5): th.box(-1,12+k*12,-6.5+k*.3,2,5,3,'bone',g=-.2)
+        sh=th.part(f'shin_{i}',(0,76,0),(-60,0,0)); sh.box(-3,0,-3,6,40,6,'skin').box(-2.5,39,-2.5,5,42,5,'skin').box(-3.5,14,-3.5,7,9,7,'skin',g=-.2).box(-3,50,-3,6,6,6,'skin',g=.1)
+        ft=sh.part(f'foot_{i}',(0,84,0)); ft.box(-3.5,-4,-3.5,7,7,7,'skin').box(-2.5,3,-2.5,5,5,5,'bone').box(-1.5,8,-1.5,3,5,3,'bone')
+        for k in range(3): c=ft.part(f'toe_{i}_{k}',(0,1,0),(0,k*120,0)); c.box(-1.5,-1,2,3,3,6,'skin').box(-1,1,6.5,2,11,2,'bone')
+    for i in range(22):
+        w=6 if i<4 else 5 if i<9 else 4 if i<13 else 3 if i<17 else 2; g=root.part(f'g{i}',(0,-110+i*3,-14-i)); g.box(-w/2,-.4,-w/2,w,9,w,'raw' if i%4==3 else 'skin')
+        if i<16: g.box(-.5,2,-w/2-1,1,2,2,'teeth').box(-.5,6,-w/2-1,1,2,2,'teeth')
+    return root
+MODELS=dict(tenant=(tenant,256),bent=(bent,256),knocker=(knocker,256),ripper=(ripper,256),mauler=(mauler,256),gallows=(gallows,512))

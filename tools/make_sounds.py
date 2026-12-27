@@ -207,3 +207,27 @@ for v in range(2):
 d=3.6; n=int(d*SR); k=np.linspace(0,1,n); f=np.interp(k,[0,.16,.3,.62,.82,1],[150,310,418,402,330,190])*(1+.012*np.sin(2*np.pi*5.1*T(d)[:n])*np.clip(k*3-.6,0,1)+.02*smooth(n,6,-1,1))
 x=glottal(f,n,.05,.25)+.45*glottal(f*.5,n,.12,.5)+.22*noise(n); y=formants(x,[(420,700,1),(900,1050,.9),(2500,2600,.35)],6); save('mauler_howl',loud(room(loud(y,3.5)*env(n,.25,1.1),2.2,.75,2400),2.5),.97)
 v1=scream(1.6,95,190,60,.24,.85,[(420,600,1),(1000,1200,1),(2400,2600,.7)],.9,6); v2=scream(1.6,240,520,160,.2,.7,[(700,950,1),(1600,1900,1),(3100,3300,.7)],.9,5); x=scare(v1+.8*v2,392,.3); add(x,stomp(46,1.2),0,.6); save('scare_mauler',loud(x,2.2),.97)
+# ---- The Gallows. Own seed, so that the sounds above stay the same.
+R=np.random.default_rng(91)
+for v in range(4):
+    n=int(2.4*SR); t=T(2.4); x=np.zeros(n); f0=R.uniform(30,36)
+    x+=np.sin(2*np.pi*np.cumsum(f0+55*np.exp(-t/.05))/SR)*np.exp(-t/.42)*1.5+np.sin(2*np.pi*np.cumsum(70+90*np.exp(-t/.03))/SR)*np.exp(-t/.16)
+    x+=filt(noise(n),60,420)*np.exp(-t/.2)*1.3+filt(noise(n),300,1800)*np.exp(-t/.06)*.5
+    for _ in range(26): d=R.uniform(.02,.07); m=int(d*SR); add(x,filt(noise(m),R.uniform(250,900),R.uniform(1200,3600))*np.exp(-np.arange(m)/SR/(d/4)),.06+R.exponential(.32) if R.random()<.95 else .5,R.uniform(.12,.5))   # falling earth and branches
+    save(f'gallows_step{v+1}',room(loud(x,3.2),.9,.35,1600),.97)
+for v in range(2):
+    d=[4.6,5.2][v]; n=int(d*SR); k=np.linspace(0,1,n); f=np.interp(k,[0,.2,.55,1],[[41,55,52,33],[58,46,62,36]][v])*(1+.03*smooth(n,5,-1,1))
+    x=glottal(f,n,.05,.5)+.7*glottal(f*1.498,n,.05,.3)+.5*glottal(f*2.01,n,.08,.2)+.12*noise(n); y=formants(x,[(170,240,1),(420,330,.8),(950,700,.35)],5)
+    save(f'gallows_call{v+1}',room(loud(y,2.6)*env(n,.7,1.8),2.6,.8,1700),.95)
+n=int(1.5*SR); t=T(1.5); w=filt(noise(n),180,1500)*np.interp(t,[0,.9,1.2,1.5],[.1,1,.5,0])**2*(.6+.4*np.sin(2*np.pi*np.cumsum(6+18*t)/SR)); sl=np.zeros(n)
+for i in range(22): m=int(.05*SR); add(sl,filt(noise(m),500,2600)*np.exp(-np.arange(m)/SR/.012),R.uniform(.05,1.3),R.uniform(.2,.8))
+save('gallows_reach',room(loud(w*2+sl,2),.6,.35,3000),.9)
+n=int(1.2*SR); t=T(1.2); x=filt(noise(n),90,1100)*np.exp(-t/.09)*2+np.sin(2*np.pi*np.cumsum(60+130*np.exp(-t/.05))/SR)*np.exp(-t/.14)*1.6
+for i in range(16): m=int(.06*SR); add(x,filt(noise(m),350,1900)*np.exp(-np.arange(m)/SR/.014),.1+i*.055+R.uniform(0,.03),R.uniform(.3,.8))        # it tightens
+add(x,creak(.7,30,90),.25,1.5); save('gallows_grab',room(loud(x,3),.35,.25,3200),.95)
+n=int(2.6*SR); x=np.zeros(n)
+for i,at in enumerate((0,.42,.8,1.2,1.62)):
+    m=int(.3*SR); q=T(.3); add(x,np.sin(2*np.pi*np.cumsum(55+100*np.exp(-q/.03))/SR)*np.exp(-q/.07)*1.5+filt(noise(m),80,900)*np.exp(-q/.05)*1.4,at,1-.12*i)
+    for _ in range(14): g=int(.02*SR); add(x,filt(noise(g),1100,5200)*np.exp(-np.arange(g)/SR/.004),at+R.uniform(0,.13),R.uniform(.5,1.4)*(1-.1*i))   # bones
+save('gallows_eat',room(loud(x,3),.5,.35,2600),.97)
+v1=scream(1.9,62,120,45,.2,.9,[(300,420,1),(800,900,1),(1900,2100,.6)],.9,6); v2=scream(1.9,150,330,110,.22,.7,[(600,800,1),(1500,1700,1),(2900,3000,.6)],.9,5); save('scare_gallows',scare(v1+.7*v2,330,.3),.9)

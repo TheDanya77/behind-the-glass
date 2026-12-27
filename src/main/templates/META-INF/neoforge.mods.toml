@@ -50,7 +50,7 @@ They learn where you live. Then they find the windows.
 
 Build a house, and something will notice. First there are steps on the roof and a tap on the glass. Then a face at the window. Then a knock at the door you use most.
 
-Five monsters stalk you before they attack: the Tenant, the Bent, the Knocker, the Ripper, who does not need a door, and the Mauler, who jumps farther than you can run. Works in singleplayer and multiplayer.
+Six monsters stalk you before they attack: the Tenant, the Bent, the Knocker, the Ripper, who does not need a door, the Mauler, who jumps farther than you can run, and the Gallows, fifty blocks tall, who eats you. Works in singleplayer and multiplayer.
 '''
 
 # The [[mixins]] block allows you to declare your mixin config to FML so that it gets loaded.

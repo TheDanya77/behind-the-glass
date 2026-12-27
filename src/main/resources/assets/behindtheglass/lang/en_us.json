@@ -1,5 +1,5 @@
 {
-  "fml.menu.mods.info.description.behindtheglass": "They learn where you live. Then they find the windows.\n\nBuild a house, and something will notice. First there are steps on the roof and a tap on the glass. Then a face at the window. Then a knock at the door you use most.\n\nFive monsters stalk you before they attack: the Tenant, the Bent, the Knocker, the Ripper, who does not need a door, and the Mauler, who jumps farther than you can run. Works in singleplayer and multiplayer.",
+  "fml.menu.mods.info.description.behindtheglass": "They learn where you live. Then they find the windows.\n\nBuild a house, and something will notice. First there are steps on the roof and a tap on the glass. Then a face at the window. Then a knock at the door you use most.\n\nSix monsters stalk you before they attack: the Tenant, the Bent, the Knocker, the Ripper, who does not need a door, the Mauler, who jumps farther than you can run, and the Gallows, fifty blocks tall, who eats you. Works in singleplayer and multiplayer.",
   "itemGroup.behindtheglass": "Behind the Glass",
   "entity.behindtheglass.tenant": "The Tenant",
   "item.behindtheglass.tenant_spawn_egg": "The Tenant Spawn Egg",
@@ -11,6 +11,8 @@
   "item.behindtheglass.ripper_spawn_egg": "The Ripper Spawn Egg",
   "entity.behindtheglass.mauler": "The Mauler",
   "item.behindtheglass.mauler_spawn_egg": "The Mauler Spawn Egg",
+  "entity.behindtheglass.gallows": "The Gallows",
+  "item.behindtheglass.gallows_spawn_egg": "The Gallows Spawn Egg",
   "subtitles.behindtheglass.tap_glass": "Something taps on glass",
   "subtitles.behindtheglass.glass_squeak": "A finger slides down glass",
   "subtitles.behindtheglass.knock_soft": "Someone knocks",
@@ -28,6 +30,12 @@
   "subtitles.behindtheglass.mauler_growl": "The Mauler growls",
   "subtitles.behindtheglass.mauler_howl": "A howl",
   "subtitles.behindtheglass.scare_mauler": "The Mauler roars",
+  "subtitles.behindtheglass.gallows_step": "The ground shakes",
+  "subtitles.behindtheglass.gallows_call": "A deep call",
+  "subtitles.behindtheglass.gallows_reach": "Something comes down",
+  "subtitles.behindtheglass.gallows_grab": "A tentacle tightens",
+  "subtitles.behindtheglass.gallows_eat": "Bones crunch",
+  "subtitles.behindtheglass.scare_gallows": "The Gallows roars",
   "subtitles.behindtheglass.breath": "Breathing",
   "subtitles.behindtheglass.whisper": "Whispering",
   "subtitles.behindtheglass.bone_crack": "Bones crack",
@@ -90,5 +98,7 @@
   "commands.behindtheglass.debug.ready.too_big": "Not a house yet: too big to scan without a bed inside.",
   "commands.behindtheglass.debug.ready.open": "Not finished: there is a big hole in the roof or a wall.",
   "commands.behindtheglass.debug.ready.no_door": "Not finished: there is no door to the outside.",
-  "commands.behindtheglass.debug.ready.empty": "Not a house yet: it needs a window, a bed or a chest."
+  "commands.behindtheglass.debug.ready.empty": "Not a house yet: it needs a window, a bed or a chest.",
+  "message.behindtheglass.caught": "Hit the tentacle to break free!",
+  "death.attack.behindtheglass.eaten": "%1$s was eaten by %2$s"
 }

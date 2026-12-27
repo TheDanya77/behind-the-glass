@@ -18,6 +18,9 @@ public final class Sight {
     /** Cosine of the angle at which the player is clearly looking right at it. */
     public static final double STARING = 0.965;
 
+    /** The Gallows starts further away than anything else. */
+    private static final double SPAWN_RANGE = 110;
+
     private static boolean blocks(Level level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
         if (state.isAir()) return false;
@@ -69,7 +72,7 @@ public final class Sight {
     public static boolean spotObserved(Level level, Vec3 feet) {
         for (Player player : level.players()) {
             if (player.isSleeping() || player.isSpectator()) continue;
-            if (canSeePoint(player, feet.add(0, 1.7, 0), 0.25, 80) || canSeePoint(player, feet.add(0, 0.4, 0), 0.25, 80)) return true;
+            if (canSeePoint(player, feet.add(0, 1.7, 0), 0.25, SPAWN_RANGE) || canSeePoint(player, feet.add(0, 0.4, 0), 0.25, SPAWN_RANGE)) return true;
         }
         return false;
     }

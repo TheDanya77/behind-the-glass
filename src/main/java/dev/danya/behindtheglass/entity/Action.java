@@ -22,6 +22,11 @@ public enum Action {
     SLAM,
     /** The Ripper tears blocks out of the way. */
     DIG,
+    /** The Gallows: the tentacle comes down. */
+    GRAB,
+    /** Carries somebody up to its mouth. */
+    LIFT,
+    EAT,
     /** Crawls through a window. */
     SQUEEZE,
     /** Jumpscare, right in front of the player. */

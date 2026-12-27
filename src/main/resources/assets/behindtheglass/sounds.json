@@ -129,6 +129,46 @@
       "behindtheglass:scare_mauler"
     ]
   },
+  "gallows_step": {
+    "subtitle": "subtitles.behindtheglass.gallows_step",
+    "sounds": [
+      "behindtheglass:gallows_step1",
+      "behindtheglass:gallows_step2",
+      "behindtheglass:gallows_step3",
+      "behindtheglass:gallows_step4"
+    ]
+  },
+  "gallows_call": {
+    "subtitle": "subtitles.behindtheglass.gallows_call",
+    "sounds": [
+      "behindtheglass:gallows_call1",
+      "behindtheglass:gallows_call2"
+    ]
+  },
+  "gallows_reach": {
+    "subtitle": "subtitles.behindtheglass.gallows_reach",
+    "sounds": [
+      "behindtheglass:gallows_reach"
+    ]
+  },
+  "gallows_grab": {
+    "subtitle": "subtitles.behindtheglass.gallows_grab",
+    "sounds": [
+      "behindtheglass:gallows_grab"
+    ]
+  },
+  "gallows_eat": {
+    "subtitle": "subtitles.behindtheglass.gallows_eat",
+    "sounds": [
+      "behindtheglass:gallows_eat"
+    ]
+  },
+  "scare_gallows": {
+    "subtitle": "subtitles.behindtheglass.scare_gallows",
+    "sounds": [
+      "behindtheglass:scare_gallows"
+    ]
+  },
   "breath": {
     "subtitle": "subtitles.behindtheglass.breath",
     "sounds": [

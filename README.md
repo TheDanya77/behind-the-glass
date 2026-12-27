@@ -27,6 +27,7 @@ To test without installing: `./gradlew runClient`.
 | **The Knocker** | Knocks at the door you use most. | Strong, almost as fast as you sprint. Beats wooden doors down. | Do not open. If the door breaks, sprint. |
 | **The Ripper** | Next to a tree, like all of them. | Goes straight at you: digs through any block except bedrock, climbs walls, drops from the ceiling. | Walls only slow it down, obsidian the most. Do not hide, run: you sprint a little faster. |
 | **The Mauler** | Next to a tree, over three blocks tall, with glowing red eyes. | Comes running on all fours and stands up on two legs 30 blocks away. More than twice as fast as you. Jumps up to 34 blocks. Digs holes three blocks wide, climbs walls and ceilings. | You cannot outrun it. It crouches before a jump: step aside. It turns around at once, so do not stop moving. |
+| **The Gallows** | 50 blocks tall. Stands far away, higher than the trees. | Walks over trees and houses and crushes them. When it is close, a tentacle comes down, lifts you to its mouth and eats you. Eaten means dead, unless you hold a totem. | Sprinting keeps you just ahead. When the tentacle shoots down, jump aside. Caught: hit the tentacle, best together with a friend. Under more than 6 blocks of earth or stone it cannot reach you. |
 
 All of them swim and dive, and none of them drowns. Water does not stop them, and a boat does not either.
 
@@ -37,7 +38,7 @@ The phase goes up every 2 nights (`nightsPerPhase` in the config).
 1. **Signs:** steps on the roof, taps on glass, a figure far away, somebody next to a tree.
 2. **Watching:** something at the windows, up to four of them between the trees, breathing behind you, knocks with nobody there.
 3. **Knocking:** the Knocker comes, you may wake up at night, rare attacks.
-4. **Attacks:** they come inside, and the Mauler hunts. After an attack it gets quieter for a while.
+4. **Attacks:** they come inside, and the Mauler hunts. Rarely, the Gallows comes. After an attack it gets quieter for a while.
 
 Some sounds are sent to one player only. In multiplayer your friends may honestly hear nothing.
 
@@ -61,8 +62,9 @@ Stand inside your house, under a roof.
 | `/behindtheglass event watch_window` | The Tenant comes to a window you are not looking at |
 | `/behindtheglass event watch_upper` | The Bent at an upper window |
 | `/behindtheglass event watch_trees` | One of them next to a tree behind you. `watch_trees_group`: up to four. Needs trees 14 to 32 blocks away |
+| `/behindtheglass event watch_gallows` | The Gallows stands about 80 blocks away. It leaves when you look at it |
 | `/behindtheglass event knock` | Knocking (with a monster from phase 3) |
-| `/behindtheglass event hunt_tenant` | Attack. Also `hunt_bent`, `hunt_knocker`, `hunt_ripper`, `hunt_mauler` |
+| `/behindtheglass event hunt_tenant` | Attack. Also `hunt_bent`, `hunt_knocker`, `hunt_ripper`, `hunt_mauler`, `hunt_gallows` |
 | `/behindtheglass phase 4` | Fixes the phase. `phase auto` returns to normal |
 | `/behindtheglass wake` | The visitor next to your bed |
 | `/behindtheglass clear` | Removes all monsters nearby |
@@ -73,7 +75,7 @@ Monsters do not attack in creative mode, and nothing happens on Peaceful.
 
 `config/behindtheglass-common.toml`, or Mods → Behind the Glass → Config.
 Breaking windows, doors and other blocks also respects the `mobGriefing` gamerule.
-`digBlocks = false` stops the Ripper and the Mauler from digging. **It really damages your house.** Broken blocks and the contents of chests drop as items.
+`digBlocks = false` stops the Ripper and the Mauler from digging and the Gallows from crushing trees and houses. **It really damages your house.** Broken blocks and the contents of chests drop as items.
 `cameraScares = false` turns off camera movement in jumpscares.
 
 ## Where things are

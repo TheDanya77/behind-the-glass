@@ -16,6 +16,8 @@ public enum HauntEvent {
     WATCH_TREES,
     /** Up to four of them, each at a different tree. */
     WATCH_TREES_GROUP,
+    /** The Gallows stands far away, higher than the trees. */
+    WATCH_GALLOWS,
     /** The Tenant stands at your window and looks in. */
     WATCH_WINDOW,
     /** The Bent hangs upside down at an upper window. */
@@ -28,7 +30,8 @@ public enum HauntEvent {
     HUNT_BENT,
     HUNT_KNOCKER,
     HUNT_RIPPER,
-    HUNT_MAULER;
+    HUNT_MAULER,
+    HUNT_GALLOWS;
 
     public boolean isHunt() {
         return this.ordinal() >= HUNT_TENANT.ordinal();

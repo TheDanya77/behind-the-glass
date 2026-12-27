@@ -13,9 +13,16 @@ import net.minecraft.resources.ResourceLocation;
 
 public class HauntRenderer<T extends HauntEntity, M extends HauntModel<T>> extends MobRenderer<T, M> {
     private final ResourceLocation texture;
+    private final float scale;
 
+    /** The models have 32 units per block instead of 16, which gives twice the detail. */
     public HauntRenderer(EntityRendererProvider.Context context, M model, String name, float shadow) {
+        this(context, model, name, shadow, 0.5F);
+    }
+
+    public HauntRenderer(EntityRendererProvider.Context context, M model, String name, float shadow, float scale) {
         super(context, model, shadow);
+        this.scale = scale;
         this.texture = BehindTheGlass.id("textures/entity/" + name + ".png");
         RenderType eyes = RenderType.eyes(BehindTheGlass.id("textures/entity/" + name + "_eyes.png"));
         this.addLayer(new EyesLayer<>(this) {
@@ -26,10 +33,9 @@ public class HauntRenderer<T extends HauntEntity, M extends HauntModel<T>> exten
         });
     }
 
-    /** The models have 32 units per block instead of 16, which gives twice the detail. */
     @Override
     protected void scale(T entity, PoseStack stack, float partialTick) {
-        stack.scale(0.5F, 0.5F, 0.5F);
+        stack.scale(this.scale, this.scale, this.scale);
     }
 
     /** The models are bigger than the hitboxes, so do not hide them at the edge of the screen. */

@@ -130,6 +130,11 @@ public abstract class HauntEntity extends Monster {
     /** Where the face of the model really is: well in front of the hitbox. Used to tell whether somebody looks at it. */
     public abstract Vec3 facePosition();
 
+    /** Where the camera of the victim turns in a jumpscare. */
+    public Vec3 scareFocus() {
+        return this.position().add(0, 1.6, 0);
+    }
+
     protected Vec3 faceAt(double forward, double up) {
         return this.position().add(Vec3.directionFromRotation(0, this.getYRot()).scale(forward)).add(0, up, 0);
     }
@@ -174,7 +179,7 @@ public abstract class HauntEntity extends Monster {
                 && level.getPlayerByUUID(this.victimId) instanceof ServerPlayer player && player.isAlive() ? player : null;
     }
 
-    private static boolean canHunt(Player player) {
+    protected static boolean canHunt(Player player) {
         return player.isAlive() && !player.isCreative() && !player.isSpectator();
     }
 
@@ -344,7 +349,7 @@ public abstract class HauntEntity extends Monster {
         this.level().playSound(null, this.getX(), this.getY() + 1, this.getZ(), ModRegistry.VANISH.get(), SoundSource.HOSTILE, 0.8F, 1.0F);
     }
 
-    private void tickVanish() {
+    protected void tickVanish() {
         this.stopMoving();
         this.noPhysics = true;
         this.setNoGravity(true);
