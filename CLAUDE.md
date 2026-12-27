@@ -29,7 +29,8 @@ There are no automated tests. A change is done when `build` passes and the behav
 - **3D models only.** No flat pictures, no 2D jumpscare overlays.
 - Several different monsters. They stalk first, then attack.
 - Must work in singleplayer **and** multiplayer.
-- All models, textures and sounds are original. Do not copy characters or assets from other games.
+- All models and textures are original. Do not copy characters or assets from other games.
+- Sounds are synthesized, except the recordings that the author chose: footsteps, door and window knocks, and the jumpscares of the Tenant and the Knocker.
 - It should run next to Create and Create Aeronautics. Do not depend on them.
 
 ## Code map
@@ -60,7 +61,8 @@ Paths are relative to `src/main/java/dev/danya/behindtheglass/`.
 | Output | Source | Command (from the project root) |
 | --- | --- | --- |
 | `client/model/*Geometry.java`, `textures/entity/*.png` | `tools/spec.py`, painting in `tools/build_models.py` | `python tools/build_models.py .` |
-| `sounds/*.ogg` | `tools/make_sounds.py` | `python tools/make_sounds.py src/main/resources/assets/behindtheglass/sounds` |
+| Recorded `sounds/*.ogg` (see `CUTS`) | `tools/import_sounds.py`, source files outside the repository in `../sounds` | `python tools/import_sounds.py ../sounds src/main/resources/assets/behindtheglass/sounds` |
+| All other `sounds/*.ogg` | `tools/make_sounds.py` | `python tools/make_sounds.py src/main/resources/assets/behindtheglass/sounds` |
 
 Python needs numpy, pillow and scipy. The sound script also needs ffmpeg with libvorbis.
 

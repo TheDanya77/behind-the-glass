@@ -76,6 +76,15 @@ Breaking windows and doors also respects the `mobGriefing` gamerule.
 - `haunt/HauntDirector`: decides what happens and when.
 - `entity/`: behaviour of the monsters. `client/model/`: animations.
 - `tools/spec.py`: the 3D models. Change it, then run `python tools/build_models.py .` (needs numpy and pillow).
-- `tools/make_sounds.py`: makes all sounds. Run `python tools/make_sounds.py src/main/resources/assets/behindtheglass/sounds` (needs numpy, scipy and ffmpeg).
+- `tools/import_sounds.py`: cuts the recorded sounds (footsteps, knocks, two jumpscares).
+- `tools/make_sounds.py`: makes all other sounds. Run `python tools/make_sounds.py src/main/resources/assets/behindtheglass/sounds` (needs numpy, scipy and ffmpeg).
 
-All models, textures and sounds were made for this mod.
+All models and textures, and most sounds, were made for this mod. These sounds are recordings by other people:
+
+| Sound | Source file |
+| --- | --- |
+| Footsteps | `audiopapkin-monster-footsteps-on-gravel-295850` ([Pixabay](https://pixabay.com/sound-effects/)) |
+| Knocker jumpscare | `freesound_community-monster-scream-death-101123` |
+| Tenant jumpscare | `entity-scream-horror` |
+| Door knocks | "Door Knock Sound Effect", [Soundspace Sound Effects](https://www.youtube.com/shorts/iuYS5eQF0zM) |
+| Window knocks | "Window Knock", [Myinstants](https://www.myinstants.com/en/instant/window-knock-14952/) |

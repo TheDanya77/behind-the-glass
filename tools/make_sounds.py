@@ -4,7 +4,9 @@ python make_sounds.py OUT [prefix ...]   With prefixes, only the matching sounds
 """
 import numpy as np,subprocess,sys,os,json
 from scipy.signal import butter,sosfilt,fftconvolve
-SR=44100; OUT=sys.argv[1]; ONLY=tuple(sys.argv[2:]); os.makedirs(OUT,exist_ok=True); R=np.random.default_rng(66)
+SR=44100; OUT=sys.argv[1]; ONLY=tuple(sys.argv[2:]);
+# Recorded sounds from import_sounds.py. Written here only when they are named on the command line.
+IMPORTED=('footstep','knock_','tap_glass','scare_tenant','scare_knocker'); os.makedirs(OUT,exist_ok=True); R=np.random.default_rng(66)
 T=lambda s:np.arange(int(SR*s))/SR
 noise=lambda n:R.standard_normal(n)
 def filt(x,lo=None,hi=None,o=2):
@@ -39,7 +41,7 @@ def formants(x,F,Q=9):
     return y[:n]
 dist=lambda x,g:np.tanh(x/np.abs(x).max()*g)
 def save(name,x,peak=.8):
-    if ONLY and not name.startswith(ONLY): return
+    if not name.startswith(ONLY) if ONLY else name.startswith(IMPORTED): return
     x=filt(np.asarray(x,float),lo=28); x/=np.abs(x).max()+1e-9; x*=peak; f=int(.004*SR); x[:f]*=np.linspace(0,1,f); x[-f*4:]*=np.linspace(1,0,f*4)
     p=subprocess.run(['ffmpeg','-y','-loglevel','error','-f','f32le','-ar',str(SR),'-ac','1','-i','-','-c:a','libvorbis','-q:a','5',f'{OUT}/{name}.ogg'],input=x.astype('<f4').tobytes()); assert p.returncode==0
     print(f'{name:18s}{len(x)/SR:5.2f}s  rms {20*np.log10(np.sqrt((x**2).mean())):6.1f} dB')
