@@ -31,7 +31,7 @@ public class BentEntity extends HauntEntity {
     }
 
     public static AttributeSupplier.Builder createAttributes() {
-        return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 40).add(Attributes.MOVEMENT_SPEED, 0.33)
+        return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 40).add(Attributes.MOVEMENT_SPEED, 0.376)
                 .add(Attributes.ATTACK_DAMAGE, 6).add(Attributes.FOLLOW_RANGE, 64).add(Attributes.STEP_HEIGHT, 1.1);
     }
 
@@ -93,7 +93,7 @@ public class BentEntity extends HauntEntity {
         this.setYBodyRot(this.chargeYaw);
         this.setYHeadRot(this.chargeYaw);
         Vec3 direction = Vec3.directionFromRotation(0, this.chargeYaw);
-        double speed = Math.min(0.92, 0.3 + this.actionTicks * 0.05);
+        double speed = Math.min(1.1, 0.36 + this.actionTicks * 0.06);
         this.smashGlass(direction);
         this.setDeltaMovement(direction.x * speed, this.getDeltaMovement().y, direction.z * speed);
         if (this.actionTicks % 6 == 0) this.playSound(ModRegistry.SKITTER.get(), 1.3F, 1.3F);
@@ -140,7 +140,7 @@ public class BentEntity extends HauntEntity {
 
     @Override
     protected double squeezeSpeed() {
-        return 0.2;
+        return 0.26;
     }
 
     @Override

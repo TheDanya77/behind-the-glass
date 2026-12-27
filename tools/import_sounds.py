@@ -13,19 +13,21 @@ from scipy.signal import butter, resample, sosfilt
 
 SR = 44100
 STEPS = "audiopapkin-monster-footsteps-on-gravel-295850.mp3"
+TENANT_STEPS = "ElevenLabs_Heavy_aggressive_giant_monster_running_footsteps_pounding_hard_on_concrete_asphalt,_rapid_thunderous.mp3"
 DOOR = "Door Knock Sound Effect.mp3"
 WINDOW = "window-knock.mp3"
 TENANT = "entity-scream-horror.mp3"
 KNOCKER = "freesound_community-monster-scream-death-101123.mp3"
 
 # The recording is mostly deep bass that small speakers cannot play. Without some of it the gravel gets louder.
-LOW_CUT = {STEPS: 110}
+LOW_CUT = {STEPS: 110, TENANT_STEPS: 170}
 # Screams are dense, so at full level they would be much louder than everything else.
 PEAK = {TENANT: 0.6, KNOCKER: 0.6}
 
 # name: (file, start, end, fade out, speed, drive). Times are in seconds. Speed below 1 is slower and deeper.
 CUTS = {
     **{f"footstep{i + 1}": (STEPS, at, at + 0.68, 0.25, 1.0, 3.0) for i, at in enumerate((0.40, 2.04, 7.06, 8.70, 17.00))},
+    **{f"tenant_step{i + 1}": (TENANT_STEPS, at, at + 0.48, 0.15, 1.0, 4.0) for i, at in enumerate((0.585, 1.187, 1.752, 2.319, 2.927))},
     "knock_soft1": (DOOR, 3.30, 4.75, 0.35, 1.0, 1.2),
     "knock_soft2": (DOOR, 3.30, 4.75, 0.35, 0.94, 1.2),
     "knock_hard1": (DOOR, 0.88, 2.20, 0.40, 1.0, 1.8),

@@ -60,6 +60,16 @@
       "behindtheglass:footstep5"
     ]
   },
+  "tenant_step": {
+    "subtitle": "subtitles.behindtheglass.tenant_step",
+    "sounds": [
+      "behindtheglass:tenant_step1",
+      "behindtheglass:tenant_step2",
+      "behindtheglass:tenant_step3",
+      "behindtheglass:tenant_step4",
+      "behindtheglass:tenant_step5"
+    ]
+  },
   "breath": {
     "subtitle": "subtitles.behindtheglass.breath",
     "sounds": [

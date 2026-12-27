@@ -13,7 +13,7 @@ You need Java 21 and an internet connection for the first build.
 | Linux | `./gradlew build` |
 | NixOS | `nix-shell -p jdk21 --run "./gradlew build"` |
 
-Copy `build/libs/behindtheglass-0.1.0.jar` to the `mods` folder of a NeoForge 1.21.1 profile.
+Copy `build/libs/behindtheglass-<version>.jar` to the `mods` folder of a NeoForge 1.21.1 profile.
 In multiplayer, both the server and every player need it.
 
 To test without installing: `./gradlew runClient`.
@@ -24,7 +24,7 @@ To test without installing: `./gradlew runClient`.
 | --- | --- | --- | --- |
 | **The Tenant** | Leans on ground-floor windows. Sometimes looks out of *your* window while you are outside. | Runs when nobody looks at it. A look stops it for a second, then it creeps closer. | Keep it in view and get away. After 8 seconds of staring it runs anyway. |
 | **The Bent** | Hangs upside down at upper windows. | Screeches, then charges very fast. | Step aside. If it hits a wall, it is stunned for 2 seconds. |
-| **The Knocker** | Knocks at the door you use most. | Strong, a little faster than you walk. Beats wooden doors down. | Do not open. If the door breaks, sprint. |
+| **The Knocker** | Knocks at the door you use most. | Strong, almost as fast as you sprint. Beats wooden doors down. | Do not open. If the door breaks, sprint. |
 
 ## Phases
 
@@ -76,7 +76,7 @@ Breaking windows and doors also respects the `mobGriefing` gamerule.
 - `haunt/HauntDirector`: decides what happens and when.
 - `entity/`: behaviour of the monsters. `client/model/`: animations.
 - `tools/spec.py`: the 3D models. Change it, then run `python tools/build_models.py .` (needs numpy and pillow).
-- `tools/import_sounds.py`: cuts the recorded sounds (footsteps, knocks, two jumpscares).
+- `tools/import_sounds.py`: cuts the recorded sounds (all footsteps, knocks, two jumpscares).
 - `tools/make_sounds.py`: makes all other sounds. Run `python tools/make_sounds.py src/main/resources/assets/behindtheglass/sounds` (needs numpy, scipy and ffmpeg).
 
 All models and textures, and most sounds, were made for this mod. These sounds are recordings by other people:
@@ -84,6 +84,7 @@ All models and textures, and most sounds, were made for this mod. These sounds a
 | Sound | Source file |
 | --- | --- |
 | Footsteps | `audiopapkin-monster-footsteps-on-gravel-295850` ([Pixabay](https://pixabay.com/sound-effects/)) |
+| Tenant footsteps | Generated with [ElevenLabs](https://elevenlabs.io) |
 | Knocker jumpscare | `freesound_community-monster-scream-death-101123` |
 | Tenant jumpscare | `entity-scream-horror` |
 | Door knocks | "Door Knock Sound Effect", [Soundspace Sound Effects](https://www.youtube.com/shorts/iuYS5eQF0zM) |

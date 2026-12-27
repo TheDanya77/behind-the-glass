@@ -512,7 +512,7 @@ public abstract class HauntEntity extends Monster {
     }
 
     protected double squeezeSpeed() {
-        return 0.09;
+        return 0.12;
     }
 
     /** Opens doors in the way and smashes glass between it and the player. */

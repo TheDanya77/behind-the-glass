@@ -24,6 +24,9 @@ public class TenantEntity extends HauntEntity {
     private static final int FREEZE_TICKS = 18;
     /** Narrower than the screen: something at the edge of the view does not stop it. */
     private static final double LOOKED_AT = 0.8;
+    /** Blocks between two step sounds. */
+    private static final float RUN_STRIDE = 3.6F;
+    private static final float CREEP_STRIDE = 1.8F;
     private static final int[] BREAK_IN_TAPS = {12, 36, 60};
     private static final int BREAK_IN_AFTER = 85;
 
@@ -40,7 +43,7 @@ public class TenantEntity extends HauntEntity {
     }
 
     public static AttributeSupplier.Builder createAttributes() {
-        return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 60).add(Attributes.MOVEMENT_SPEED, 0.36)
+        return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 60).add(Attributes.MOVEMENT_SPEED, 0.403)
                 .add(Attributes.ATTACK_DAMAGE, 7).add(Attributes.FOLLOW_RANGE, 64).add(Attributes.STEP_HEIGHT, 1.1).add(Attributes.KNOCKBACK_RESISTANCE, 0.6);
     }
 
@@ -164,8 +167,14 @@ public class TenantEntity extends HauntEntity {
         return ModRegistry.SCARE_TENANT.get();
     }
 
+    /** Long strides: at full speed vanilla would play eight steps per second. */
+    @Override
+    protected float nextStep() {
+        return this.moveDist + (this.creeping ? CREEP_STRIDE : RUN_STRIDE) * 0.6F;
+    }
+
     @Override
     protected void playStepSound(BlockPos pos, net.minecraft.world.level.block.state.BlockState state) {
-        // Silent. You only know where it is while you look at it.
+        this.playSound(ModRegistry.TENANT_STEP.get(), this.creeping ? 1.2F : 2.0F, 0.95F + this.random.nextFloat() * 0.1F);
     }
 }

@@ -6,7 +6,7 @@ import numpy as np,subprocess,sys,os,json
 from scipy.signal import butter,sosfilt,fftconvolve
 SR=44100; OUT=sys.argv[1]; ONLY=tuple(sys.argv[2:]);
 # Recorded sounds from import_sounds.py. Written here only when they are named on the command line.
-IMPORTED=('footstep','knock_','tap_glass','scare_tenant','scare_knocker'); os.makedirs(OUT,exist_ok=True); R=np.random.default_rng(66)
+IMPORTED=('footstep','tenant_step','knock_','tap_glass','scare_tenant','scare_knocker'); os.makedirs(OUT,exist_ok=True); R=np.random.default_rng(66)
 T=lambda s:np.arange(int(SR*s))/SR
 noise=lambda n:R.standard_normal(n)
 def filt(x,lo=None,hi=None,o=2):

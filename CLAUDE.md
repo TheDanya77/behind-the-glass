@@ -66,6 +66,10 @@ Paths are relative to `src/main/java/dev/danya/behindtheglass/`.
 
 Python needs numpy, pillow and scipy. The sound script also needs ffmpeg with libvorbis.
 
+## Version
+
+The author wants a new `mod_version` in `gradle.properties` with **every** change, to see in the jar name and on the Mods screen which build is installed. New content raises the middle number, fixes and tuning the last one. Always tell the author the new version.
+
 ## Rules that are easy to break
 
 - **Enum order matters.** `Action.isHunting()` and `HauntEvent.isHunt()` compare ordinals. Watching actions go before `HUNT`, normal events before `HUNT_TENANT`.
@@ -74,6 +78,7 @@ Python needs numpy, pillow and scipy. The sound script also needs ffmpeg with li
 - **Leave with `vanish()`**, not `discard()`, so the exit is hidden or animated.
 - **Hitboxes stay at 0.6 wide and under 2 blocks high.** An open door leaves a gap that is off centre, and anything wider than 0.62 gets stuck on the panel. The models are bigger: they stoop (`HauntEntity.underLowCeiling()`), and `getPickRadius()` makes them easier to hit.
 - **The Knocker stops `ARM_REACH` in front of a closed door.** Its head is almost a block in front of its feet, so closer means through the wood.
+- **Real speed grows with the square of `MOVEMENT_SPEED` times `huntSpeed()`.** For 1.2 times faster, multiply by 1.1. The Knocker stays just below sprinting speed (5.6 blocks per second), so that running away works.
 - **Models use 32 units per block**, not 16. `HauntRenderer.scale()` halves them.
 - **The face is far in front of the hitbox.** If you change a pose or the geometry, also check `facePosition()`, `scareDistance()` and `HauntDirector.leanSpot()`.
 - **Poses start from the rest pose.** `setupAnim` resets every part first. Fade actions with `blend(...)`, do not switch poses instantly.
