@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "minecraft:book"
+    },
+    {
+      "item": "behindtheglass:torn_page"
+    },
+    {
+      "item": "minecraft:iron_ingot"
+    },
+    {
+      "item": "minecraft:oak_door"
+    }
+  ],
+  "result": {
+    "id": "behindtheglass:diary_2",
+    "count": 1
+  }
+}

@@ -38,6 +38,32 @@ In multiplayer they turn on whoever hits them, also with a bow, and go back to t
 
 All of them swim and dive, and none of them drowns. Water does not stop them, and a boat does not either.
 
+## Items
+
+**[Crafting guide with pictures](docs/CRAFTING.md)** ([українською](docs/CRAFTING.uk.md))
+
+Monsters killed by a player drop **Night Glass** and sometimes a **Torn Page**. The Mauler also drops its **claws**. The recipes show up in the recipe book as soon as you have the first drop.
+
+All three swords do double damage to the monsters of this mod, can be enchanted, and are repaired with Night Glass.
+
+| Sword | Damage | What it does | Recipe (rows from top to bottom) |
+| --- | --- | --- | --- |
+| **Windowpane** | 7, against monsters 14 | Whoever it cuts glows through walls for 10 seconds. | `_ glass _` / `amethyst glass amethyst` / `_ diamond sword _` |
+| **Ropecutter** | 7, against monsters 14, a little faster | One hit, and the Snatcher or the Gallows drops whoever it holds, also yourself. | `glass glass _` / `glass, diamond sword, shears` / `_ lead _` |
+| **Red Claw** | 10, against monsters 20, slow | Heals 1 heart per hit on a monster, every 1.5 seconds. | `claw glass claw` / `_ netherite scrap _` / `_ diamond sword _` |
+
+`glass` means Night Glass, `_` an empty slot.
+
+**The Diary of the First Tenant** tells in five parts what happened to the people who lived here before you. It also says how to survive.
+
+| Part | Recipe (any order) |
+| --- | --- |
+| I | Book, ink sac, feather, glass pane |
+| II | Book, 1 Torn Page, iron ingot, oak door |
+| III | Book, 2 Torn Pages, spruce sapling, bone |
+| IV | Book, 2 Torn Pages, phantom membrane, redstone |
+| V | Book, 3 Torn Pages, Night Glass, ender pearl |
+
 ## Phases
 
 The phase goes up every 2 nights (`nightsPerPhase` in the config).
@@ -91,6 +117,7 @@ Breaking windows, doors and other blocks also respects the `mobGriefing` gamerul
 - `haunt/HauntDirector`: decides what happens and when.
 - `entity/`: behaviour of the monsters. `client/model/`: animations.
 - `tools/spec.py`: the 3D models. Change it, then run `python tools/build_models.py .` (needs numpy and pillow).
+- `tools/build_items.py`: pictures, recipes and drops of the items. Run `python tools/build_items.py .`
 - `tools/import_sounds.py`: cuts the recorded sounds (footsteps, wing beats, knocks, two jumpscares).
 - `tools/make_sounds.py`: makes all other sounds. Run `python tools/make_sounds.py src/main/resources/assets/behindtheglass/sounds` (needs numpy, scipy and ffmpeg).
 

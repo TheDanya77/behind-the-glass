@@ -53,6 +53,7 @@ Paths are relative to `src/main/java/dev/danya/behindtheglass/`.
 | `entity/GallowsEntity` | The 50-block giant. No navigation and no collisions: it glides, six feet are planted in the world, a tentacle carries the player as a passenger |
 | `entity/SnatcherEntity` | Ordinary hunter on foot that sometimes flies: `WINDUP`, `CHARGE` (swoop), `LIFT`, then it drops the player. `FLEE` when almost dead |
 | `entity/Grip` | For monsters that carry a player as a passenger (`Grip.Holder`): blocks dismounting, lets go on logout, counts the presses of the sneak key |
+| `item/HunterSword`, `item/DiaryItem` | Swords with double damage against `HauntEntity` and one power each. The diary opens `client/DiaryScreen`, its pages are in the language files (`book.behindtheglass.<volume>.<page>`, at most 14 lines of about 20 letters) |
 | `util/Sight` | Line of sight that goes through glass |
 | `net/` | `ScarePayload`, `DreadPayload` (server to client) |
 | `client/ScareClient` | Camera grab, shake, FOV, fog, heartbeat |
@@ -65,6 +66,7 @@ Paths are relative to `src/main/java/dev/danya/behindtheglass/`.
 | --- | --- | --- |
 | `client/model/*Geometry.java`, `textures/entity/*.png` | `tools/spec.py`, painting in `tools/build_models.py` | `python tools/build_models.py . [model ...]` |
 | `entity/GallowsShape.java` (tentacle hitboxes), `gallows_dust.png` (crumbling) | written together with the Gallows model | `python tools/build_models.py . gallows` |
+| `textures/item/*`, their models, `recipe/`, `advancement/recipes/`, `loot_table/`, the tag `swords` | `tools/build_items.py` | `python tools/build_items.py .` |
 | Recorded `sounds/*.ogg` (see `CUTS`) | `tools/import_sounds.py`, source files outside the repository in `../sounds` | `python tools/import_sounds.py ../sounds src/main/resources/assets/behindtheglass/sounds` |
 | All other `sounds/*.ogg` | `tools/make_sounds.py` | `python tools/make_sounds.py src/main/resources/assets/behindtheglass/sounds` |
 
@@ -102,6 +104,7 @@ The author wants a new `mod_version` in `gradle.properties` with **every** chang
 ## Adding things
 
 - **Sound:** `make_sounds.py` (add name prefixes at the end of the command to write only those sounds), `ModRegistry`, `sounds.json`, a subtitle in both language files.
+- **Item:** `build_items.py`, `ModRegistry` (also the creative tab), language files.
 - **Event:** `HauntEvent`, a case in `HauntDirector.run()`, a weight in `pick()`. The debug command appears automatically.
 - **Monster:** `spec.py`, a palette in `build_models.py`, an entity and a model class, `ModRegistry`, `BehindTheGlassClient`, egg model, language files.
 - **Text:** always both `en_us.json` and `uk_ua.json`.

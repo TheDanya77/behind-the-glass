@@ -7,6 +7,10 @@ import dev.danya.behindtheglass.entity.MaulerEntity;
 import dev.danya.behindtheglass.entity.RipperEntity;
 import dev.danya.behindtheglass.entity.SnatcherEntity;
 import dev.danya.behindtheglass.entity.TenantEntity;
+import dev.danya.behindtheglass.item.DiaryItem;
+import dev.danya.behindtheglass.item.HunterSword;
+import java.util.List;
+import java.util.stream.IntStream;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvent;
@@ -109,11 +113,28 @@ public final class ModRegistry {
     public static final DeferredItem<Item> GALLOWS_EGG = ITEMS.register("gallows_spawn_egg",
             () -> new DeferredSpawnEggItem(GALLOWS, 0x2C2822, 0xE8C860, new Item.Properties()));
 
+    public static final DeferredItem<Item> NIGHT_GLASS = ITEMS.registerSimpleItem("night_glass");
+    public static final DeferredItem<Item> TORN_PAGE = ITEMS.registerSimpleItem("torn_page");
+    public static final DeferredItem<Item> MAULER_CLAW = ITEMS.registerSimpleItem("mauler_claw");
+    public static final DeferredItem<Item> WINDOWPANE = ITEMS.register("windowpane", () -> new HunterSword(HunterSword.Power.MARK, 3, -2.4F));
+    public static final DeferredItem<Item> ROPECUTTER = ITEMS.register("ropecutter", () -> new HunterSword(HunterSword.Power.FREE, 3, -2.2F));
+    public static final DeferredItem<Item> RED_CLAW = ITEMS.register("red_claw", () -> new HunterSword(HunterSword.Power.DRAIN, 6, -2.9F));
+    private static final int DIARY_PAGES = 4;
+    public static final List<DeferredItem<Item>> DIARIES = IntStream.rangeClosed(1, 5)
+            .mapToObj(volume -> ITEMS.<Item>register("diary_" + volume, () -> new DiaryItem(volume, DIARY_PAGES))).toList();
+
     static {
         TABS.register("main", () -> CreativeModeTab.builder()
                 .title(Component.translatable("itemGroup.behindtheglass"))
                 .icon(() -> new ItemStack(TENANT_EGG.get()))
                 .displayItems((params, out) -> {
+                    out.accept(WINDOWPANE.get());
+                    out.accept(ROPECUTTER.get());
+                    out.accept(RED_CLAW.get());
+                    DIARIES.forEach(diary -> out.accept(diary.get()));
+                    out.accept(NIGHT_GLASS.get());
+                    out.accept(TORN_PAGE.get());
+                    out.accept(MAULER_CLAW.get());
                     out.accept(TENANT_EGG.get());
                     out.accept(BENT_EGG.get());
                     out.accept(KNOCKER_EGG.get());

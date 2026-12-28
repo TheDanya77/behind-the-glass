@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " G ",
+    "AGA",
+    " D "
+  ],
+  "key": {
+    "G": {
+      "item": "behindtheglass:night_glass"
+    },
+    "A": {
+      "item": "minecraft:amethyst_shard"
+    },
+    "D": {
+      "item": "minecraft:diamond_sword"
+    }
+  },
+  "result": {
+    "id": "behindtheglass:windowpane",
+    "count": 1
+  }
+}
