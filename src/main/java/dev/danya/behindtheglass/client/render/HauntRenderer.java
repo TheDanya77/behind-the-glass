@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import dev.danya.behindtheglass.BehindTheGlass;
 import dev.danya.behindtheglass.client.model.HauntModel;
 import dev.danya.behindtheglass.entity.HauntEntity;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
@@ -29,6 +30,11 @@ public class HauntRenderer<T extends HauntEntity, M extends HauntModel<T>> exten
             @Override
             public RenderType renderType() {
                 return eyes;
+            }
+
+            @Override
+            public void render(PoseStack stack, MultiBufferSource buffers, int light, T entity, float swing, float amount, float partialTick, float age, float headYaw, float headPitch) {
+                if (entity.hasGlowingEyes()) super.render(stack, buffers, light, entity, swing, amount, partialTick, age, headYaw, headPitch);
             }
         });
     }

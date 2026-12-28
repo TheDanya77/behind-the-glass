@@ -196,6 +196,19 @@ public class KnockerEntity extends HauntEntity {
         if (this.slamTicks >= SLAM_TICKS) this.slamTicks = 0;
     }
 
+    /** The door was in the way to somebody else. */
+    @Override
+    protected void onTargetChanged() {
+        if (this.slamDoor != null) this.stopSlamming();
+        super.onTargetChanged();
+    }
+
+    @Override
+    protected void leave() {
+        if (this.slamDoor != null) this.stopSlamming();
+        super.leave();
+    }
+
     private void stopSlamming() {
         if (this.slamDoor != null) this.level().destroyBlockProgress(this.getId(), this.slamDoor, -1);
         this.slamDoor = null;

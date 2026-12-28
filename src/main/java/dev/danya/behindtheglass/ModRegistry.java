@@ -69,6 +69,7 @@ public final class ModRegistry {
     public static final DeferredHolder<SoundEvent, SoundEvent> GALLOWS_REACH = sound("gallows_reach");
     public static final DeferredHolder<SoundEvent, SoundEvent> GALLOWS_GRAB = sound("gallows_grab");
     public static final DeferredHolder<SoundEvent, SoundEvent> GALLOWS_EAT = sound("gallows_eat");
+    public static final DeferredHolder<SoundEvent, SoundEvent> GALLOWS_DEATH = sound("gallows_death");
     public static final DeferredHolder<SoundEvent, SoundEvent> BREATH = sound("breath");
     public static final DeferredHolder<SoundEvent, SoundEvent> WHISPER = sound("whisper");
     public static final DeferredHolder<SoundEvent, SoundEvent> BONE_CRACK = sound("bone_crack");

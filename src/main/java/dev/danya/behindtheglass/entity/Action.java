@@ -12,6 +12,10 @@ public enum Action {
     KNOCK,
     /** Noticed: gone in half a second. */
     VANISH,
+    /** Morning: walks away to the north. */
+    LEAVE,
+    /** The Gallows only: breaks down and crumbles. */
+    DIE,
     HUNT,
     /** The Tenant stops when somebody looks at it. */
     FROZEN,

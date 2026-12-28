@@ -174,6 +174,15 @@ public class RipperEntity extends HauntEntity {
     }
 
     @Override
+    protected void onTargetChanged() {
+        this.stopDigging();
+        this.closest = Double.MAX_VALUE;
+        this.noProgressTicks = 0;
+        this.directTicks = 0;
+        super.onTargetChanged();
+    }
+
+    @Override
     protected boolean swimTo(ServerPlayer target) {
         // In the middle of a wall or a tunnel, water does not matter.
         if (!this.digging.isEmpty() || this.getSurface() != Direction.DOWN || !super.swimTo(target)) return false;
@@ -430,6 +439,15 @@ public class RipperEntity extends HauntEntity {
         return result;
     }
 
+    /** By now it has tried to dig. */
+    @Override
+    protected void changeTactic(ServerPlayer target, int attempt) {
+        this.stopDigging();
+        this.letGo();
+        this.closest = Double.MAX_VALUE;
+        super.changeTactic(target, attempt);
+    }
+
     /** Fences, sand that fell on it, odd shapes: it breaks whatever touches it, except the floor. */
     private void unstick() {
         this.stillTicks = 0;
@@ -501,6 +519,13 @@ public class RipperEntity extends HauntEntity {
         this.letGo();
         this.walking = false;
         super.startScare(target);
+    }
+
+    @Override
+    protected void leave() {
+        this.stopDigging();
+        this.letGo();
+        super.leave();
     }
 
     @Override

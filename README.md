@@ -29,6 +29,12 @@ To test without installing: `./gradlew runClient`.
 | **The Mauler** | Next to a tree, over three blocks tall, with glowing red eyes. | Comes running on all fours and stands up on two legs 30 blocks away. More than twice as fast as you. Jumps up to 34 blocks. Digs holes three blocks wide, climbs walls and ceilings. | You cannot outrun it. It crouches before a jump: step aside. It turns around at once, so do not stop moving. |
 | **The Gallows** | 50 blocks tall. Stands far away, higher than the trees. | Walks over trees and houses and crushes them. When it is close, a tentacle comes down, lifts you to its mouth and eats you. Eaten means dead, unless you hold a totem. | Sprinting keeps you just ahead. When the tentacle shoots down, jump aside. Caught: hit the tentacle, best together with a friend. Under more than 6 blocks of earth or stone it cannot reach you. |
 
+**Morning:** when it gets light, they stop hunting, walk away to the north and disappear. The Gallows is too big to hide: it screams, breaks down and crumbles to dust, and drops whoever it is holding. Killing it (300 health) looks the same. Its tentacles can be hit too, also with arrows.
+
+**Nobody waits in front of a wall.** If a monster gets nowhere for 5 seconds, it tries another way in, goes after another player, or turns up on another side when nobody looks. After five attempts in a row it leaves.
+
+In multiplayer they turn on whoever hits them, also with a bow, and go back to their victim 10 seconds after the last hit. So you can save a friend by drawing a monster away.
+
 All of them swim and dive, and none of them drowns. Water does not stop them, and a boat does not either.
 
 ## Phases

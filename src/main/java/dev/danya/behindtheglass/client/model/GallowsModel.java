@@ -1,7 +1,10 @@
 package dev.danya.behindtheglass.client.model;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.danya.behindtheglass.entity.GallowsEntity;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
@@ -29,6 +32,7 @@ public class GallowsModel extends HauntModel<GallowsEntity> {
     private final ModelPart[][] strands = new ModelPart[STRANDS][3];
     private final ModelPart[] petals = new ModelPart[PETALS];
     private final ModelPart[] reach = new ModelPart[REACH_PARTS];
+    private float crumbled;
 
     public GallowsModel(ModelPart whole) {
         super(whole);
@@ -53,7 +57,18 @@ public class GallowsModel extends HauntModel<GallowsEntity> {
             Vec3 pos = entity.foot(i, partialTick);
             feet[i] = pos == null ? null : toModel(pos.subtract(origin), yaw);
         }
-        this.pose(feet, toModel(entity.tip(partialTick).subtract(origin), yaw), entity.coil(partialTick), entity.jaw(partialTick), age);
+        this.pose(feet, toModel(entity.tip(partialTick).subtract(origin), yaw), entity.coil(partialTick), entity.jaw(partialTick), age, entity.dying(partialTick));
+        this.crumbled = entity.crumbled(partialTick);
+    }
+
+    public boolean isCrumbling() {
+        return this.crumbled > 0;
+    }
+
+    /** While it crumbles, alpha is the threshold below which texels are already gone. */
+    @Override
+    public void renderToBuffer(PoseStack stack, VertexConsumer buffer, int light, int overlay, int color) {
+        super.renderToBuffer(stack, buffer, light, overlay, this.isCrumbling() ? FastColor.ARGB32.color(Math.max(1, (int) (this.crumbled * 255)), color) : color);
     }
 
     /** From blocks in the world to units inside the root part: x to the side, y down, z to the back. */
@@ -63,27 +78,42 @@ public class GallowsModel extends HauntModel<GallowsEntity> {
         return new Vec3(delta.x * cos + delta.z * sin, -delta.y, delta.x * sin - delta.z * cos).scale(UNITS_PER_BLOCK);
     }
 
-    void pose(Vec3[] feet, Vec3 tip, float coil, float jaw, float age) {
-        float breath = Mth.sin(age * 0.045F);
+    /** 0..1 between two moments, soft at both ends. */
+    private static float ramp(float value, float from, float to) {
+        float t = Mth.clamp((value - from) / (to - from), 0, 1);
+        return t * t * (3 - 2 * t);
+    }
+
+    void pose(Vec3[] feet, Vec3 tip, float coil, float jaw, float age, float dying) {
+        float limp = ramp(dying, GallowsEntity.IMPACT_TICK - 20, GallowsEntity.IMPACT_TICK + 14);
+        // Thrown back towards the sky, every tentacle stretched out and trembling.
+        float agony = ramp(dying, 0, 14) * (1 - limp);
+        float alive = 1 - Math.max(agony * 0.85F, limp);
+        float breath = Mth.sin(age * 0.045F) * alive;
+        this.head.xRot += (agony * (-24 + Mth.sin(age * 1.9F) * 1.6F) + limp * 13) * DEG;
+        this.head.zRot += (agony * Mth.sin(age * 1.3F) * 2.5F + limp * 11) * DEG;
         this.head.y += breath * 1.2F;
-        this.head.zRot += Mth.sin(age * 0.021F) * 2 * DEG;
+        this.head.zRot += Mth.sin(age * 0.021F) * 2 * alive * DEG;
         this.head.xRot += (2 + breath * 1.5F) * DEG;
         for (int i = 0; i < LEGS; i++) if (feet[i] != null) this.leg(i, feet[i]);
         for (int i = 0; i < TENTACLES; i++) {
             // Slow waves that run outwards. Every one has its own rhythm, so they never move together.
             float speed = 0.035F + i % 5 * 0.006F;
             for (int j = 0; j < TENTACLE_PARTS; j++) {
-                float strength = (6 + j * 5) * DEG;
+                float strength = (6 + j * 5) * alive * DEG;
                 this.tentacles[i][j].xRot += Mth.sin(age * speed - j * 0.75F + i * 2.1F) * strength;
                 this.tentacles[i][j].zRot += Mth.cos(age * speed * 0.8F - j * 0.6F + i * 1.3F) * strength;
+                if (dying <= 0) continue;
+                this.tentacles[i][j].xRot = Mth.lerp(agony * (j == 0 ? 0.3F : 0.8F), this.tentacles[i][j].xRot, 0) + (agony * Mth.sin(age * 2.3F + i * 1.7F - j) * 4 + limp * (j == 0 ? 34 : 17)) * DEG;
             }
         }
         for (int i = 0; i < STRANDS; i++) for (int j = 0; j < 3; j++) {
-            this.strands[i][j].xRot += Mth.sin(age * 0.05F - j * 0.8F + i) * 7 * DEG;
-            this.strands[i][j].zRot += Mth.cos(age * 0.04F - j * 0.7F + i * 1.7F) * 7 * DEG;
+            this.strands[i][j].xRot += Mth.sin(age * 0.05F - j * 0.8F + i) * 7 * alive * DEG;
+            this.strands[i][j].zRot += Mth.cos(age * 0.04F - j * 0.7F + i * 1.7F) * 7 * alive * DEG;
         }
         for (int i = 0; i < PETALS; i++) this.petals[i].xRot -= (jaw * 125 + Mth.sin(age * 0.08F + i) * 3 * jaw) * DEG;
-        this.reach(tip, coil, age);
+        // The wave in it stops when it is dead.
+        this.reach(tip, coil, dying > GallowsEntity.IMPACT_TICK ? age - dying + GallowsEntity.IMPACT_TICK : age);
     }
 
     /** Two bones from the hip to the ankle, with the knee up and outwards. */

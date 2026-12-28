@@ -10,9 +10,12 @@ import dev.danya.behindtheglass.home.WindowSpot;
 import dev.danya.behindtheglass.net.ScarePayload;
 import dev.danya.behindtheglass.util.Sight;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -30,11 +33,13 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
+import net.minecraft.world.entity.ai.util.DefaultRandomPos;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.Vec3;
@@ -59,8 +64,35 @@ public abstract class HauntEntity extends Monster {
     /** After this long against an obstacle it tries another way for a while. */
     private static final int SWIM_BLOCKED_TICKS = 12;
     private static final int SWIM_DETOUR_TICKS = 40;
+    /** How long it stays after somebody who hit it. Every hit starts this again. */
+    private static final int ANGRY_TICKS = 200;
+    /** Two attackers: the first one keeps its attention for this long after a hit, so it does not turn back and forth. */
+    private static final int KEEP_ATTACKER_TICKS = 40;
+    /** This long on one spot without hitting anybody, and it tries something else. */
+    private static final int STUCK_AFTER = 100;
+    private static final double STUCK_RADIUS = 1.5;
+    /** After so many attempts in a row it gives up and leaves. */
+    private static final int MAX_ATTEMPTS = 5;
+    /** Attempts are forgotten after this long without getting stuck again. */
+    private static final int FORGET_ATTEMPTS_TICKS = 400;
+    /** How long it leaves a player alone whom it could not reach, if there is somebody else. */
+    private static final int AVOID_TICKS = 300;
+    private static final int DETOUR_TICKS = 80;
+
+    /** In the morning it walks this far to the north, or a shorter way if nobody looks any more. */
+    private static final double LEAVE_DISTANCE = 48;
+    private static final double LEAVE_UNSEEN_DISTANCE = 24;
+    private static final double LEAVE_SPEED = 0.8;
+    private static final int LEAVE_TICKS = 600;
+    /** No step further north for this long: there is a wall, so it disappears right there. */
+    private static final int LEAVE_BLOCKED_TICKS = 80;
 
     @Nullable protected UUID victimId;
+    /** The player who hit it last, and for how long that still matters more than the victim. */
+    @Nullable private UUID attackerId;
+    private int angryTicks;
+    /** Whom it was after in the last tick. */
+    @Nullable private UUID targetId;
     protected int actionTicks;
     protected int life;
     protected int staredAt;
@@ -78,6 +110,20 @@ public abstract class HauntEntity extends Monster {
     @Nullable private DoorSpot entryDoor;
     private int entryTicks;
     @Nullable private List<Vec3> squeeze;
+    /** Where it was when it last got somewhere, and for how long it has been there. */
+    private Vec3 anchor = Vec3.ZERO;
+    private int anchorTicks;
+    private int attempts;
+    private int sinceAttempt;
+    @Nullable private UUID avoidId;
+    private int avoidTicks;
+    private int detourTicks;
+    private Vec3 detour = Vec3.ZERO;
+    /** Windows and doors that did not work. */
+    private final Set<BlockPos> badEntries = new HashSet<>();
+    private Vec3 leaveFrom = Vec3.ZERO;
+    private double northmost;
+    private int leaveBlocked;
 
     // Client animation state: every action fades in and out.
     private final float[] blend = new float[Action.ALL.length];
@@ -175,24 +221,90 @@ public abstract class HauntEntity extends Monster {
 
     @Nullable
     protected ServerPlayer victim() {
-        return this.level() instanceof ServerLevel level && this.victimId != null
-                && level.getPlayerByUUID(this.victimId) instanceof ServerPlayer player && player.isAlive() ? player : null;
+        return this.livingPlayer(this.victimId);
+    }
+
+    @Nullable
+    private ServerPlayer livingPlayer(@Nullable UUID id) {
+        return this.level() instanceof ServerLevel level && id != null
+                && level.getPlayerByUUID(id) instanceof ServerPlayer player && player.isAlive() ? player : null;
+    }
+
+    private boolean canReach(@Nullable ServerPlayer player, double range) {
+        return player != null && canHunt(player) && this.distanceToSqr(player) < range * range;
+    }
+
+    /** How far it follows somebody it is after. */
+    protected double followRange() {
+        return 64;
+    }
+
+    /** How far it looks for somebody else when the victim is gone. */
+    protected double searchRange() {
+        return 32;
+    }
+
+    /** In the middle of something that is aimed at one player. A hit from somebody else has to wait. */
+    private boolean isCommitted() {
+        return this.getAction() == Action.SCARE || this.getAction() == Action.CHARGE || this.getAction() == Action.GRAB;
     }
 
     protected static boolean canHunt(Player player) {
         return player.isAlive() && !player.isCreative() && !player.isSpectator();
     }
 
+    /** Whoever hits it comes first, then the victim, then anybody near. */
     @Nullable
     protected ServerPlayer findTarget() {
+        ServerPlayer current = this.livingPlayer(this.targetId);
+        if (this.isCommitted() && this.canReach(current, this.followRange())) return current;
+        ServerPlayer attacker = this.angryTicks > 0 ? this.livingPlayer(this.attackerId) : null;
+        if (this.isWorthIt(attacker, this.followRange())) return attacker;
         ServerPlayer victim = this.victim();
-        if (victim != null && canHunt(victim) && this.distanceToSqr(victim) < 64 * 64) return victim;
+        if (this.isWorthIt(victim, this.followRange())) return victim;
+        if (this.isWorthIt(current, this.searchRange())) return current;
         ServerPlayer best = null;
         for (Player player : this.level().players()) {
-            if (player instanceof ServerPlayer candidate && canHunt(player) && this.distanceToSqr(player) < 32 * 32
+            if (player instanceof ServerPlayer candidate && this.isWorthIt(candidate, this.searchRange())
                     && (best == null || this.distanceToSqr(player) < this.distanceToSqr(best))) best = candidate;
         }
-        return best;
+        if (best != null || this.avoidTicks <= 0) return best;
+        // Nobody else is left, so back to the one it could not reach.
+        ServerPlayer avoided = this.livingPlayer(this.avoidId);
+        return this.canReach(avoided, this.followRange()) ? avoided : null;
+    }
+
+    private boolean isWorthIt(@Nullable ServerPlayer player, double range) {
+        return this.canReach(player, range) && !(this.avoidTicks > 0 && player.getUUID().equals(this.avoidId));
+    }
+
+    private void provoke(ServerPlayer player) {
+        if (!canHunt(player)) return;
+        boolean busy = this.angryTicks > ANGRY_TICKS - KEEP_ATTACKER_TICKS && this.canReach(this.livingPlayer(this.attackerId), this.followRange());
+        if (busy && !player.getUUID().equals(this.attackerId)) return;
+        this.attackerId = player.getUUID();
+        this.angryTicks = ANGRY_TICKS;
+    }
+
+    private void updateTarget() {
+        if (this.angryTicks > 0) this.angryTicks--;
+        ServerPlayer target = this.findTarget();
+        if (target == null || target.getUUID().equals(this.targetId)) return;
+        boolean changed = this.targetId != null;
+        this.targetId = target.getUUID();
+        if (changed && this.isHunting()) this.onTargetChanged();
+    }
+
+    /** Drops everything that was planned for the player it was after before. */
+    protected void onTargetChanged() {
+        this.forgetEntry();
+        this.badEntries.clear();
+        this.stuckTicks = 0;
+        this.detourTicks = 0;
+        this.madeProgress();
+        this.getNavigation().stop();
+        // Looks for a new path in this tick.
+        if (this.getAction() == Action.HUNT) this.actionTicks = 0;
     }
 
     // ------------------------------------------------------------------ ticking
@@ -276,11 +388,15 @@ public abstract class HauntEntity extends Monster {
         this.actionTicks++;
         if (this.attackCooldown > 0) this.attackCooldown--;
         if (this.level().isDay() && !this.level().dimensionType().hasFixedTime() && this.victimId != null
-                && this.getAction() != Action.SCARE && this.getAction() != Action.SQUEEZE && this.life > 60) {
-            this.vanish();
+                && this.life > 60 && this.mayLeave()) {
+            this.leave();
         }
+        this.updateTarget();
+        this.checkStuck();
         switch (this.getAction()) {
             case VANISH -> this.tickVanish();
+            case LEAVE -> this.tickLeave();
+            case DIE -> this.tickDying();
             case SQUEEZE -> this.tickSqueeze();
             case SCARE -> this.tickScare();
             case STAND, GLASS, CLING, KNOCK -> this.tickWatch();
@@ -358,6 +474,67 @@ public abstract class HauntEntity extends Monster {
         if (this.actionTicks > 9) this.discard();
     }
 
+    /** Not in the middle of a jump, a window or a jumpscare. */
+    protected boolean mayLeave() {
+        return switch (this.getAction()) {
+            case SCARE, SQUEEZE, CHARGE, VANISH, LEAVE, DIE -> false;
+            default -> true;
+        };
+    }
+
+    /** The night is over. Drops everything and goes. */
+    protected void leave() {
+        this.forgetEntry();
+        this.getNavigation().stop();
+        this.noPhysics = false;
+        this.setNoGravity(false);
+        this.leaveFrom = this.position();
+        this.northmost = this.getZ();
+        this.leaveBlocked = 0;
+        this.setAction(Action.LEAVE);
+    }
+
+    private void tickLeave() {
+        if (this.getZ() < this.northmost - 0.1) {
+            this.northmost = this.getZ();
+            this.leaveBlocked = 0;
+        } else {
+            this.leaveBlocked++;
+        }
+        double gone = this.leaveFrom.z - this.getZ();
+        if (gone > LEAVE_DISTANCE || this.leaveBlocked > LEAVE_BLOCKED_TICKS || this.actionTicks > LEAVE_TICKS
+                || gone > LEAVE_UNSEEN_DISTANCE && !Sight.observed(this, Sight.ON_SCREEN)) {
+            if (this.level() instanceof ServerLevel level) level.sendParticles(ParticleTypes.LARGE_SMOKE, this.getX(), this.getY() + 1.2, this.getZ(), 40, 0.4, 0.8, 0.4, 0.02);
+            this.vanish();
+            return;
+        }
+        if (this.isAfloat()) {
+            this.getNavigation().stop();
+            this.setDeltaMovement(0, this.horizontalCollision ? 0.35 : this.getDeltaMovement().y, -this.swimSpeed());
+            this.setYRot(Mth.approachDegrees(this.getYRot(), 180, 15));
+            this.setYBodyRot(this.getYRot());
+            return;
+        }
+        if (this.actionTicks % 10 == 1) {
+            BlockPos goal = BlockPos.containing(this.leaveFrom.x, this.getY(), this.getZ() - 14);
+            // Over the hills. In a house or a cave it stays on its own level.
+            if (this.level().canSeeSky(this.blockPosition().above()) && this.level().hasChunkAt(goal)) goal = this.level().getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, goal);
+            this.getNavigation().moveTo(goal.getX() + 0.5, goal.getY(), goal.getZ() + 0.5, LEAVE_SPEED);
+        }
+        if (this.getNavigation().isDone()) this.getMoveControl().setWantedPosition(this.getX(), this.getY(), this.getZ() - 2, LEAVE_SPEED);
+        for (double ahead : new double[] {0, 0.9}) this.openDoor(BlockPos.containing(this.position().add(Vec3.directionFromRotation(0, this.getYRot()).scale(ahead)).add(0, 0.2, 0)));
+    }
+
+    /** Only the Gallows dies in a way of its own. */
+    protected void tickDying() {
+        this.discard();
+    }
+
+    /** False when the light in its eyes has gone out. */
+    public boolean hasGlowingEyes() {
+        return true;
+    }
+
     protected boolean climbsAway() {
         return false;
     }
@@ -392,7 +569,15 @@ public abstract class HauntEntity extends Monster {
             this.startScare(target);
             return;
         }
-        if (!this.swimTo(target)) this.pursue(target, sees);
+        if (this.detourTicks > 0 && !this.isAfloat()) {
+            this.detourTicks--;
+            // The path is gone when the Tenant was looked at on the way. That is not the end of it.
+            if (this.getNavigation().isDone() && (this.position().distanceToSqr(this.detour) < 2 * 2
+                    || !this.getNavigation().moveTo(this.detour.x, this.detour.y, this.detour.z, this.huntSpeed()))) this.detourTicks = 0;
+            this.clearWay(target);
+        } else if (!this.swimTo(target)) {
+            this.pursue(target, sees);
+        }
         if (this.attackCooldown <= 0 && sees && this.isWithinMeleeAttackRange(target)) this.strike(target, 18);
     }
 
@@ -439,6 +624,83 @@ public abstract class HauntEntity extends Monster {
         return 0.24;
     }
 
+    // ------------------------------------------------------------------ being stuck
+
+    protected void madeProgress() {
+        this.anchor = this.position();
+        this.anchorTicks = 0;
+    }
+
+    /** Only plain hunting counts. Beating on a door, digging or being looked at takes time on one spot. */
+    private void checkStuck() {
+        if (this.avoidTicks > 0) this.avoidTicks--;
+        if (this.attempts > 0 && ++this.sinceAttempt > FORGET_ATTEMPTS_TICKS) this.attempts = 0;
+        if (this.getAction() != Action.HUNT) return;
+        ServerPlayer target = this.findTarget();
+        if (target == null || this.position().distanceToSqr(this.anchor) > STUCK_RADIUS * STUCK_RADIUS) {
+            this.madeProgress();
+            return;
+        }
+        if (++this.anchorTicks < STUCK_AFTER) return;
+        this.madeProgress();
+        this.sinceAttempt = 0;
+        if (++this.attempts >= MAX_ATTEMPTS) this.vanish();
+        else this.changeTactic(target, this.attempts);
+    }
+
+    /** Another player if there is one, otherwise in turns another way and another place. */
+    protected void changeTactic(ServerPlayer target, int attempt) {
+        if (this.entryStand != null) this.badEntries.add(this.entryStand);
+        this.forgetEntry();
+        this.getNavigation().stop();
+        // Every second time only, so that it does not run back and forth between two players it cannot reach.
+        if (attempt % 2 == 1 ? this.changeTarget(target) : this.relocate(target)) return;
+        if (!this.startDetour()) this.relocate(target);
+    }
+
+    /** False if there is nobody else to hunt. */
+    protected boolean changeTarget(ServerPlayer from) {
+        this.avoidId = from.getUUID();
+        this.avoidTicks = AVOID_TICKS;
+        ServerPlayer other = this.findTarget();
+        if (other != null && other != from) return true;
+        this.avoidTicks = 0;
+        return false;
+    }
+
+    /** Walks somewhere else first, and starts again from there. */
+    private boolean startDetour() {
+        for (int i = 0; i < 24; i++) {
+            Vec3 spot = DefaultRandomPos.getPos(this, 14, 7);
+            if (spot == null || spot.distanceToSqr(this.position()) < 4 * 4) continue;
+            Path path = this.getNavigation().createPath(BlockPos.containing(spot), 0);
+            if (path == null || !path.canReach()) continue;
+            this.getNavigation().moveTo(path, this.huntSpeed());
+            this.detour = spot;
+            this.detourTicks = DETOUR_TICKS;
+            return true;
+        }
+        return false;
+    }
+
+    /** Turns up on another side of the player. Never while somebody could see it leave or arrive. */
+    private boolean relocate(ServerPlayer target) {
+        if (Sight.observed(this, Sight.ON_SCREEN)) return false;
+        for (int i = 0; i < 20; i++) {
+            Vec3 way = Vec3.directionFromRotation(0, this.random.nextFloat() * 360).scale(12 + this.random.nextDouble() * 10);
+            BlockPos column = BlockPos.containing(target.position().add(way));
+            if (!this.level().hasChunkAt(column)) continue;
+            BlockPos ground = this.level().getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column);
+            Vec3 spot = Vec3.atBottomCenterOf(ground);
+            if (Math.abs(ground.getY() - target.getY()) > 12 || spot.distanceToSqr(this.position()) < 8 * 8 || !this.level().getFluidState(ground.below()).isEmpty()
+                    || !this.level().noCollision(this, this.getBoundingBox().move(spot.subtract(this.position()))) || Sight.spotObserved(this.level(), spot)) continue;
+            this.moveTo(spot.x, spot.y, spot.z, this.getYRot(), 0);
+            this.madeProgress();
+            return true;
+        }
+        return false;
+    }
+
     /** One tick of getting closer. */
     protected void pursue(ServerPlayer target, boolean sees) {
         // At once after a stop, otherwise it hesitates. The first tick of an action is number 1.
@@ -457,6 +719,8 @@ public abstract class HauntEntity extends Monster {
 
     protected void strike(ServerPlayer target, int cooldown) {
         this.attackCooldown = cooldown;
+        this.attempts = 0;
+        this.madeProgress();
         this.level().broadcastEntityEvent(this, EVENT_ATTACK);
         this.playSound(ModRegistry.BONE_CRACK.get(), 1.0F, 0.8F + this.random.nextFloat() * 0.3F);
         target.hurt(this.damageSources().mobAttack(this), (float) (this.getAttributeValue(Attributes.ATTACK_DAMAGE) * HauntConfig.DAMAGE.get()));
@@ -477,7 +741,7 @@ public abstract class HauntEntity extends Monster {
             return;
         }
         // No way on foot: the player is behind walls. This is what the house scan is for.
-        HomeLayout layout = this.level().getServer() == null ? null : HauntDirector.layoutFor(this.level().getServer(), target.getUUID());
+        HomeLayout layout = this.layoutAround(target);
         if (layout != null && layout.contains(target.blockPosition()) && !layout.contains(this.blockPosition())) {
             if (this.entryStand == null) this.chooseEntry(layout);
             if (this.entryStand != null) {
@@ -488,6 +752,15 @@ public abstract class HauntEntity extends Monster {
         if (path != null) this.getNavigation().moveTo(path, this.huntSpeed());
         this.stuckTicks += 8;
         if (this.stuckTicks > 500) this.vanish();
+    }
+
+    /** The house of the target, or the house of the victim if the target is a guest there. */
+    @Nullable
+    private HomeLayout layoutAround(ServerPlayer target) {
+        if (this.level().getServer() == null) return null;
+        HomeLayout own = HauntDirector.layoutFor(this.level().getServer(), target.getUUID());
+        if (own != null && own.contains(target.blockPosition())) return own;
+        return HauntDirector.layoutFor(this.level().getServer(), this.victimId);
     }
 
     private void forgetEntry() {
@@ -510,6 +783,7 @@ public abstract class HauntEntity extends Monster {
     private void chooseEntry(HomeLayout layout) {
         double best = Double.MAX_VALUE;
         for (WindowSpot spot : layout.windows()) {
+            if (this.badEntries.contains(spot.stand())) continue;
             if (spot.stand() == null || !this.canEnter(spot) || spot.drop() > this.maxClimb()) continue;
             double distance = spot.stand().distSqr(this.blockPosition());
             if (distance < best) {
@@ -520,6 +794,7 @@ public abstract class HauntEntity extends Monster {
             }
         }
         for (DoorSpot spot : layout.doors()) {
+            if (this.badEntries.contains(spot.stand())) continue;
             if (!DoorBlock.isWoodenDoor(this.level().getBlockState(spot.pos()))) continue;
             double distance = spot.stand().distSqr(this.blockPosition());
             if (distance < best) {
@@ -529,6 +804,8 @@ public abstract class HauntEntity extends Monster {
                 this.entryStand = spot.stand();
             }
         }
+        // Everything failed once. Maybe something has changed.
+        if (this.entryStand == null) this.badEntries.clear();
     }
 
     /** How high a window may be above the ground for it to climb in. */
@@ -638,6 +915,10 @@ public abstract class HauntEntity extends Monster {
 
     /** Doors are opened, not broken. The Knocker is less polite. */
     protected void handleDoor(BlockPos pos) {
+        this.openDoor(pos);
+    }
+
+    private void openDoor(BlockPos pos) {
         BlockState state = this.level().getBlockState(pos);
         if (state.getBlock() instanceof DoorBlock door && DoorBlock.isWoodenDoor(state) && !door.isOpen(state)) {
             door.setOpen(this, this.level(), state, pos, true);
@@ -649,6 +930,7 @@ public abstract class HauntEntity extends Monster {
     /** Lands right in front of the face and stays there for a second before it can hit. */
     protected void startScare(ServerPlayer target) {
         this.scared = true;
+        this.madeProgress();
         this.stopMoving();
         Vec3 away = this.position().subtract(target.position());
         Vec3 flat = new Vec3(away.x, 0, away.z);
@@ -687,7 +969,10 @@ public abstract class HauntEntity extends Monster {
             if (source.getEntity() instanceof Player) this.vanish();
             return false;
         }
-        return super.hurt(source, amount);
+        boolean hurt = super.hurt(source, amount);
+        // For an arrow this is the player who shot it.
+        if (hurt && source.getEntity() instanceof ServerPlayer player) this.provoke(player);
+        return hurt;
     }
 
     @Override

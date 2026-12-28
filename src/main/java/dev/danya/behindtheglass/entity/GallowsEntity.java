@@ -99,10 +99,31 @@ public class GallowsEntity extends HauntEntity {
     /** Under this much earth and stone nobody can be reached. */
     private static final int MAX_COVER = 6;
     private static final int GIVE_UP_TICKS = 600;
+    private static final double ROAM_DISTANCE = 28;
+    private static final int ROAM_TICKS = 100;
     private static final int MAX_TICKS = 2400;
     private static final double SIGHT = 200;
+    private static final double SEARCH_RANGE = 80;
     private static final int STARE_PATIENCE = 90;
     private static final int DEBRIS_PER_STEP = 6;
+
+    /** Dying: screams at the sky, the legs give way, it hits the ground and crumbles. */
+    private static final int BUCKLE_TICK = 50;
+    private static final int COLLAPSE_TICK = 70;
+    public static final int IMPACT_TICK = 92;
+    private static final int CRUMBLE_TICK = 115;
+    private static final int DIE_TICKS = 200;
+    private static final int EYES_OUT_TICK = 84;
+    /** How far the body sinks, in blocks: first a jolt, then until it lies on the ground. */
+    private static final double BUCKLE_DROP = 5;
+    private static final double DIE_DROP = 28;
+
+    /** Where the grabbing tentacle starts, and how many boxes there are along it. */
+    private static final double REACH_START_HEIGHT = 28.75;
+    private static final double REACH_START_AHEAD = 3;
+    private static final int REACH_BOXES = 9;
+    /** Wider than the tentacle itself, because it sways. */
+    private static final float TENTACLE_BOX = 2.4F;
 
     private static final ResourceKey<DamageType> EATEN = ResourceKey.create(Registries.DAMAGE_TYPE, BehindTheGlass.id("eaten"));
     private static final float UNSET = -10000;
@@ -115,7 +136,7 @@ public class GallowsEntity extends HauntEntity {
         GRAB_POINT = SynchedEntityData.defineId(GallowsEntity.class, EntityDataSerializers.VECTOR3);
     }
 
-    /** Boxes that can be hit: the body, the tentacle and the six feet. */
+    /** Boxes that can be hit: the body, the end of the tentacle, the six feet, the rest of the tentacle, and those on the head. */
     private final Part[] parts;
     private final Part body;
     private final Part tentacle;
@@ -143,10 +164,15 @@ public class GallowsEntity extends HauntEntity {
     private int hunted;
     private int lost;
     private int buried;
+    private Vec3 roam = Vec3.ZERO;
+    private int roamTicks;
     private int stared;
     private int cooldown = 20;
     private float struggle;
     private boolean releasing;
+    private int dyingTicks;
+    /** Height of its feet when it started to die. */
+    private double dyingFrom;
 
     public GallowsEntity(EntityType<? extends GallowsEntity> type, Level level) {
         super(type, level);
@@ -154,10 +180,11 @@ public class GallowsEntity extends HauntEntity {
         this.noCulling = true;
         this.setNoGravity(true);
         this.xpReward = 200;
-        this.parts = new Part[2 + LEGS];
+        this.parts = new Part[2 + LEGS + REACH_BOXES + GallowsShape.TENTACLES.length];
         this.parts[0] = this.body = new Part(this, 10, 10);
         this.parts[1] = this.tentacle = new Part(this, 1.4F, 2.6F);
         for (int i = 0; i < LEGS; i++) this.parts[2 + i] = new Part(this, 2.6F, 9);
+        for (int i = 2 + LEGS; i < this.parts.length; i++) this.parts[i] = new Part(this, TENTACLE_BOX, TENTACLE_BOX);
         // Parts need the ids right after ours, on both sides.
         this.setId(ENTITY_COUNTER.getAndAdd(this.parts.length + 1) + 1);
     }
@@ -224,6 +251,7 @@ public class GallowsEntity extends HauntEntity {
         this.getPassengers().forEach(this::positionRider);
         this.placeParts();
         this.tremor *= 0.86F;
+        if (this.level().isClientSide() && this.getAction() == Action.DIE) this.dyingEffects();
     }
 
     private void placeParts() {
@@ -232,6 +260,23 @@ public class GallowsEntity extends HauntEntity {
         // Around the whole victim, so that they can hit it too, wherever they look.
         if (this.tip != null) this.tentacle.place(this.tip.subtract(0, 1.2, 0));
         for (int i = 0; i < LEGS; i++) if (this.foot[i] != null) this.parts[2 + i].place(this.foot[i]);
+        Vec3 half = new Vec3(0, TENTACLE_BOX / 2, 0);
+        for (int i = 0; i < REACH_BOXES; i++) this.parts[2 + LEGS + i].place(this.reachPoint((i + 0.5) / REACH_BOXES).subtract(half));
+        double sin = Math.sin(this.getYRot() * Mth.DEG_TO_RAD);
+        double cos = Math.cos(this.getYRot() * Mth.DEG_TO_RAD);
+        for (int i = 0; i < GallowsShape.TENTACLES.length; i++) {
+            double[] point = GallowsShape.TENTACLES[i];
+            this.parts[2 + LEGS + REACH_BOXES + i].place(this.position().add(point[0] * cos - point[2] * sin, point[1], point[0] * sin + point[2] * cos).subtract(half));
+        }
+    }
+
+    /** The same curve as in the model, from under the mouth to the tip. */
+    private Vec3 reachPoint(double t) {
+        Vec3 from = this.ahead(REACH_START_AHEAD, REACH_START_HEIGHT);
+        Vec3 to = this.tip == null ? from : this.tip;
+        double sag = Math.min(7.5, to.distanceTo(from) * 0.35);
+        Vec3 middle = from.lerp(to, 0.5).add(0, 1 - this.coil * 4, 0).add(this.forward().scale(sag + this.coil * 4));
+        return from.lerp(middle, t).lerp(middle.lerp(to, t), t);
     }
 
     private Vec3 forward() {
@@ -479,6 +524,14 @@ public class GallowsEntity extends HauntEntity {
                 open = this.tipTicks < BITE_TICK - 2 ? 1 : this.tipTicks % 6 < 3 ? 0.3F : 0;
             }
             default -> {
+                if (action == Action.DIE) {
+                    // Stiff while it screams, then the end drops to the ground.
+                    open = this.tipTicks < COLLAPSE_TICK ? 1 : 0.3F;
+                    if (this.tipTicks > BUCKLE_TICK && this.foot[0] != null) {
+                        Vec3 ground = this.ahead(15, 0);
+                        rest = new Vec3(ground.x, this.foot[0].y + 0.6, ground.z);
+                    }
+                }
                 Vec3 delta = rest.subtract(this.tip);
                 this.tip = delta.length() < 1.6 ? rest : this.tip.add(delta.normalize().scale(1.6));
             }
@@ -524,17 +577,21 @@ public class GallowsEntity extends HauntEntity {
 
     // ------------------------------------------------------------------ hunting
 
-    @Nullable
     @Override
-    protected ServerPlayer findTarget() {
-        ServerPlayer victim = this.victim();
-        if (victim != null && canHunt(victim) && this.distanceToSqr(victim) < SIGHT * SIGHT) return victim;
-        ServerPlayer best = null;
-        for (Player player : this.level().players()) {
-            if (player instanceof ServerPlayer candidate && canHunt(player) && this.distanceToSqr(player) < 80 * 80
-                    && (best == null || this.distanceToSqr(player) < this.distanceToSqr(best))) best = candidate;
-        }
-        return best;
+    protected double followRange() {
+        return SIGHT;
+    }
+
+    @Override
+    protected double searchRange() {
+        return SEARCH_RANGE;
+    }
+
+    @Override
+    protected void onTargetChanged() {
+        super.onTargetChanged();
+        this.buried = 0;
+        this.roamTicks = 0;
     }
 
     @Override
@@ -562,6 +619,12 @@ public class GallowsEntity extends HauntEntity {
             this.vanish();
             return;
         }
+        if (this.roamTicks > 0) {
+            this.roamTicks--;
+            this.turnTo(this.roam, 2.5F);
+            this.walk(this.roam.subtract(this.position()), WALK_SPEED);
+            return;
+        }
         double distance = this.grabDistance(target);
         this.turnTo(target.position(), 2.5F);
         this.walk(distance > STOP_RANGE ? target.position().subtract(this.position()) : Vec3.ZERO, WALK_SPEED);
@@ -572,9 +635,21 @@ public class GallowsEntity extends HauntEntity {
             return;
         }
         this.buried = 0;
+        // Missing is not being stuck.
+        this.madeProgress();
         this.entityData.set(GRAB_POINT, target.position().add(0, 0.8, 0).toVector3f());
         this.setAction(Action.GRAB);
         this.level().playSound(null, target.getX(), target.getY() + 8, target.getZ(), ModRegistry.GALLOWS_REACH.get(), SoundSource.HOSTILE, 2, 1);
+    }
+
+    /** Somebody else, or it walks around the hiding place and looks again from the other side. */
+    @Override
+    protected void changeTactic(ServerPlayer target, int attempt) {
+        if (this.changeTarget(target)) return;
+        Vec3 across = target.position().subtract(this.position()).multiply(1, 0, 1);
+        if (across.lengthSqr() < 1) across = this.forward();
+        this.roam = target.position().add(across.normalize().yRot((this.random.nextFloat() - 0.5F) * 2).scale(ROAM_DISTANCE));
+        this.roamTicks = ROAM_TICKS;
     }
 
     private void tickGrab() {
@@ -693,7 +768,7 @@ public class GallowsEntity extends HauntEntity {
     /** Too big to disappear. It walks away until nobody looks. */
     @Override
     public void vanish() {
-        if (this.getAction() == Action.VANISH || this.isHolding()) return;
+        if (this.getAction() == Action.VANISH || this.getAction() == Action.DIE || this.isHolding()) return;
         this.setAction(Action.VANISH);
     }
 
@@ -746,6 +821,101 @@ public class GallowsEntity extends HauntEntity {
     public void die(DamageSource source) {
         this.release();
         super.die(source);
+        if (!this.level().isClientSide()) this.startDying();
+    }
+
+    /** The light does not wait, also not when it is eating or already walking away. */
+    @Override
+    protected boolean mayLeave() {
+        return this.getAction() != Action.DIE;
+    }
+
+    /** Morning. It cannot hide, and it does not survive the light. */
+    @Override
+    protected void leave() {
+        this.release();
+        this.startDying();
+    }
+
+    private void startDying() {
+        if (this.getAction() == Action.DIE) return;
+        this.motion = Vec3.ZERO;
+        this.dyingTicks = 0;
+        this.dyingFrom = this.getY();
+        this.setAction(Action.DIE);
+        this.level().playSound(null, this.getX(), this.getY() + 20, this.getZ(), ModRegistry.GALLOWS_DEATH.get(), SoundSource.HOSTILE, 10, 1);
+    }
+
+    /** When it was killed, there is no AI step any more, only this. Not the red fall of other mobs. */
+    @Override
+    protected void tickDeath() {
+        if (!this.level().isClientSide()) this.tickDying();
+    }
+
+    @Override
+    protected void tickDying() {
+        this.dyingTicks++;
+        this.setPos(this.getX(), this.dyingFrom - dyingDrop(this.dyingTicks), this.getZ());
+        if (this.dyingTicks == BUCKLE_TICK) this.creak(0.8F);
+        if (this.dyingTicks == COLLAPSE_TICK) this.creak(0.6F);
+        if (this.dyingTicks == IMPACT_TICK) this.level().playSound(null, this.getX(), this.dyingFrom, this.getZ(), ModRegistry.GALLOWS_STEP.get(), SoundSource.HOSTILE, 10, 0.6F);
+        if (this.dyingTicks >= DIE_TICKS) this.remove(this.isDeadOrDying() ? RemovalReason.KILLED : RemovalReason.DISCARDED);
+    }
+
+    private void creak(float pitch) {
+        this.level().playSound(null, this.getX(), this.dyingFrom + 10, this.getZ(), ModRegistry.BONE_CRACK.get(), SoundSource.HOSTILE, 8, pitch);
+    }
+
+    private static double dyingDrop(int ticks) {
+        double buckle = Mth.clamp((ticks - BUCKLE_TICK) / 10.0, 0, 1);
+        double fall = Mth.clamp((double) (ticks - COLLAPSE_TICK) / (IMPACT_TICK - COLLAPSE_TICK), 0, 1);
+        return buckle * buckle * BUCKLE_DROP + fall * fall * (DIE_DROP - BUCKLE_DROP);
+    }
+
+    private void dyingEffects() {
+        double ground = this.foot[0] == null ? this.getY() + DIE_DROP : this.foot[0].y;
+        if (this.actionTicks == IMPACT_TICK) {
+            this.tremor = 1;
+            BlockState state = this.level().getBlockState(BlockPos.containing(this.getX(), ground - 0.5, this.getZ()));
+            for (int i = 0; i < 160; i++) {
+                double angle = this.random.nextDouble() * Math.PI * 2;
+                double x = this.getX() + Math.cos(angle) * 6;
+                double z = this.getZ() + Math.sin(angle) * 6;
+                if (!state.isAir()) this.level().addParticle(new BlockParticleOption(ParticleTypes.BLOCK, state), true, x, ground + 0.5, z, Math.cos(angle) * 0.7, 0.4 + this.random.nextDouble() * 0.5, Math.sin(angle) * 0.7);
+                if (i % 3 == 0) this.level().addParticle(ParticleTypes.CAMPFIRE_COSY_SMOKE, true, x, ground + 0.5, z, Math.cos(angle) * 0.25, 0.03, Math.sin(angle) * 0.25);
+            }
+        }
+        if (this.actionTicks < CRUMBLE_TICK) return;
+        for (int i = 0; i < 14; i++) {
+            double angle = this.random.nextDouble() * Math.PI * 2;
+            double radius = this.random.nextDouble() * FOOT_RADIUS;
+            // High above the legs, flat over the body.
+            double height = this.random.nextDouble() * (6 + radius * 0.8);
+            this.level().addParticle(i % 3 == 0 ? ParticleTypes.LARGE_SMOKE : ParticleTypes.ASH, true, this.getX() + Math.cos(angle) * radius, ground + height, this.getZ() + Math.sin(angle) * radius, 0, 0.06, 0);
+        }
+    }
+
+    /** Client: ticks since it started to die, or 0. */
+    public float dying(float partialTick) {
+        return this.getAction() == Action.DIE ? Math.max(0, this.actionTicks - 1 + partialTick) : 0;
+    }
+
+    /** Client: 0 whole, 1 completely turned to dust. */
+    public float crumbled(float partialTick) {
+        return Mth.clamp((this.dying(partialTick) - CRUMBLE_TICK) / (DIE_TICKS - CRUMBLE_TICK - 8), 0, 1);
+    }
+
+    /** They flicker first. */
+    @Override
+    public boolean hasGlowingEyes() {
+        if (this.getAction() != Action.DIE) return true;
+        return this.actionTicks < BUCKLE_TICK || this.actionTicks < EYES_OUT_TICK && this.actionTicks % 7 < 4;
+    }
+
+    @Nullable
+    @Override
+    protected SoundEvent getDeathSound() {
+        return null;
     }
 
     private boolean hurtPart(Part part, DamageSource source, float amount) {

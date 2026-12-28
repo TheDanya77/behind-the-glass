@@ -62,6 +62,7 @@ Paths are relative to `src/main/java/dev/danya/behindtheglass/`.
 | Output | Source | Command (from the project root) |
 | --- | --- | --- |
 | `client/model/*Geometry.java`, `textures/entity/*.png` | `tools/spec.py`, painting in `tools/build_models.py` | `python tools/build_models.py . [model ...]` |
+| `entity/GallowsShape.java` (tentacle hitboxes), `gallows_dust.png` (crumbling) | written together with the Gallows model | `python tools/build_models.py . gallows` |
 | Recorded `sounds/*.ogg` (see `CUTS`) | `tools/import_sounds.py`, source files outside the repository in `../sounds` | `python tools/import_sounds.py ../sounds src/main/resources/assets/behindtheglass/sounds` |
 | All other `sounds/*.ogg` | `tools/make_sounds.py` | `python tools/make_sounds.py src/main/resources/assets/behindtheglass/sounds` |
 
@@ -81,6 +82,9 @@ The author wants a new `mod_version` in `gradle.properties` with **every** chang
 - **The Knocker stops `ARM_REACH` in front of a closed door.** Its head is almost a block in front of its feet, so closer means through the wood.
 - **Real speed grows with the square of `MOVEMENT_SPEED` times `huntSpeed()`.** For 1.2 times faster, multiply by 1.1. The Knocker stays just below sprinting speed (5.6 blocks per second), so that running away works.
 - **The Ripper and the Mauler move by setting its velocity**, not with navigation, except when the way on foot is short. `getSurface()` says what it holds on to, and gravity is off unless that is the floor. In its AI step `xo`, `yo`, `zo` already equal the position.
+- **In the morning they `leave()`**, they do not `vanish()`: `LEAVE` walks north, the Gallows goes to `DIE`. Whatever a monster holds or cracks has to be cleaned up there too. `DIE` also replaces the vanilla death of the Gallows (`tickDeath()`), and its ticks are shared by entity, model and `GallowsRenderer`.
+- **After 5 seconds on one spot `changeTactic()` runs.** `checkStuck()` counts only `HUNT`, so waiting on purpose needs an action of its own, or a call to `madeProgress()`.
+- **The target can change in the middle of a hunt.** `findTarget()` prefers whoever hit the monster in the last `ANGRY_TICKS`. Anything planned for one player (a door, a tunnel, an entry) must be dropped in `onTargetChanged()`, and actions aimed at one player belong in `isCommitted()`.
 - **In deep water `swimTo()` replaces `pursue()`** and sets the velocity straight towards the player. `isAfloat()` tells when. New monsters also go in the tag `can_breathe_under_water`, otherwise they drown.
 - **The Gallows runs the same code for feet and tentacle on both sides.** Only the targets are synced. `GallowsModel` bends the legs to them, so hip, thigh and shin lengths in `GallowsEntity` must match `tools/spec.py`. Its hitboxes are `PartEntity` boxes, and its model has 4 units per block.
 - **Models use 32 units per block**, not 16. `HauntRenderer.scale()` halves them.
@@ -111,7 +115,8 @@ Use a new world with cheats, survival mode, night. Monsters do not attack in cre
    `hunt_gallows` (in a test world): the feet do not slide, the tentacle winds around you, and the mouth closes on you. Hitting the tentacle for 40 damage frees you.
 6. Near a forest, `event watch_trees_group`: up to four of them next to trees behind you. They leave one by one when you look at them.
 7. Stand in deep water, dive, and sit in a boat: `event hunt_*` reaches you, and the Tenant and the Knocker lie flat while they swim.
-8. Join a dedicated server with two players: no crash on start, private sounds reach only one player.
+8. During a hunt, `/time set day`: they walk north and disappear, and the Gallows collapses and crumbles.
+9. Join a dedicated server with two players: no crash on start, private sounds reach only one player.
 
 ## Style
 

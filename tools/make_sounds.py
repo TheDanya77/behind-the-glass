@@ -231,3 +231,10 @@ for i,at in enumerate((0,.42,.8,1.2,1.62)):
     for _ in range(14): g=int(.02*SR); add(x,filt(noise(g),1100,5200)*np.exp(-np.arange(g)/SR/.004),at+R.uniform(0,.13),R.uniform(.5,1.4)*(1-.1*i))   # bones
 save('gallows_eat',room(loud(x,3),.5,.35,2600),.97)
 v1=scream(1.9,62,120,45,.2,.9,[(300,420,1),(800,900,1),(1900,2100,.6)],.9,6); v2=scream(1.9,150,330,110,.22,.7,[(600,800,1),(1500,1700,1),(2900,3000,.6)],.9,5); save('scare_gallows',scare(v1+.7*v2,330,.3),.9)
+# Its death. 5 seconds, because it hits the ground 4.6 seconds after the start: a scream that breaks and sinks into a groan.
+R=np.random.default_rng(140); n=int(5.4*SR); k=T(5.4)
+f=np.interp(k,[0,.35,1.6,2.5,3.6,5.4],[70,210,185,120,62,26])*(1+.05*smooth(n,9,-1,1)); g=np.interp(k,[0,.15,2.2,3.4,4.6,5.4],[0,1,1,.75,.6,0])
+x=glottal(f,n,.09,.5)+.8*glottal(f*1.503,n,.09,.3)+.6*glottal(f*.5,n,.06,.4)+.3*noise(n)*np.interp(k,[0,.4,3,5.4],[.4,1,.5,.2])
+x=formants(x,[(300,200,1),(820,860,.9),(1900,1000,.5)],5)*g
+for at in (2.5,2.72,3.1,3.5,3.62,4.0,4.3): m=int(.25*SR); q=T(.25); add(x,filt(noise(m),200,2600)*np.exp(-q/.03)*np.abs(x).max()*.7,at)   # the legs break
+save('gallows_death',room(loud(x,2.8),2.2,.6,2200),.97)

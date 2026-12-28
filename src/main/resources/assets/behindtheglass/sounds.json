@@ -163,6 +163,12 @@
       "behindtheglass:gallows_eat"
     ]
   },
+  "gallows_death": {
+    "subtitle": "subtitles.behindtheglass.gallows_death",
+    "sounds": [
+      "behindtheglass:gallows_death"
+    ]
+  },
   "scare_gallows": {
     "subtitle": "subtitles.behindtheglass.scare_gallows",
     "sounds": [
