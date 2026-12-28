@@ -12,7 +12,6 @@ import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -45,12 +44,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.entity.PartEntity;
 import net.neoforged.neoforge.event.EventHooks;
-import net.neoforged.neoforge.event.entity.EntityMountEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
@@ -59,7 +55,7 @@ import org.joml.Vector3f;
  * Fifty blocks tall. It does not use navigation or collisions: the body glides over the land, and six feet are planted
  * in the world one after the other. Both sides run the same code for feet and tentacle, only the targets are synced.
  */
-public class GallowsEntity extends HauntEntity {
+public class GallowsEntity extends HauntEntity implements Grip.Holder {
     public static final int LEGS = 6;
     /** Hips, in blocks above the ground and from the middle. */
     public static final double HIP_HEIGHT = 31;
@@ -96,6 +92,8 @@ public class GallowsEntity extends HauntEntity {
     private static final float STOMP_DAMAGE = 9;
     /** Damage that makes it drop somebody. One player with a good sword barely makes it, two do. */
     private static final float STRUGGLE_DAMAGE = 40;
+    /** Presses of the sneak key to slip out. There are almost four seconds until the bite. */
+    private static final float SLIP_PRESSES = 11;
     /** Under this much earth and stone nobody can be reached. */
     private static final int MAX_COVER = 6;
     private static final int GIVE_UP_TICKS = 600;
@@ -170,6 +168,7 @@ public class GallowsEntity extends HauntEntity {
     private int cooldown = 20;
     private float struggle;
     private boolean releasing;
+    private final Grip grip = new Grip();
     private int dyingTicks;
     /** Height of its feet when it started to die. */
     private double dyingFrom;
@@ -192,22 +191,6 @@ public class GallowsEntity extends HauntEntity {
     public static AttributeSupplier.Builder createAttributes() {
         return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 300).add(Attributes.ATTACK_DAMAGE, 10).add(Attributes.ARMOR, 6)
                 .add(Attributes.FOLLOW_RANGE, 64).add(Attributes.KNOCKBACK_RESISTANCE, 1);
-    }
-
-    public static void register(IEventBus bus) {
-        bus.addListener(GallowsEntity::onMount);
-        bus.addListener(GallowsEntity::onLogout);
-    }
-
-    /** Sneaking does not help. */
-    private static void onMount(EntityMountEvent event) {
-        if (event.isDismounting() && !event.getLevel().isClientSide() && event.getEntityBeingMounted() instanceof GallowsEntity gallows
-                && !gallows.releasing && !gallows.isRemoved() && event.getEntityMounting() instanceof Player player && player.isAlive()) event.setCanceled(true);
-    }
-
-    /** Otherwise the game would save the giant together with the player. */
-    private static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
-        if (event.getEntity().getVehicle() instanceof GallowsEntity gallows) gallows.release();
     }
 
     @Override
@@ -670,6 +653,7 @@ public class GallowsEntity extends HauntEntity {
             return;
         }
         this.struggle = 0;
+        this.grip.start();
         this.motion = Vec3.ZERO;
         this.setAction(Action.LIFT);
         this.level().playSound(null, point.x, point.y, point.z, ModRegistry.GALLOWS_GRAB.get(), SoundSource.HOSTILE, 2, 1);
@@ -694,12 +678,30 @@ public class GallowsEntity extends HauntEntity {
         return false;
     }
 
+    /** Until the last moment before the bite. */
+    private boolean slipsOut(ServerPlayer player) {
+        if (!this.grip.slips(player, this.random, SLIP_PRESSES, "message.behindtheglass.caught")) return false;
+        this.release();
+        this.cooldown = MISS_COOLDOWN;
+        this.setAction(Action.HUNT);
+        return true;
+    }
+
+    @Override
+    public boolean isLettingGo() {
+        return this.releasing;
+    }
+
+    @Override
+    public void letGo() {
+        this.release();
+    }
+
     private void tickLift() {
         ServerPlayer player = this.held();
         if (!this.keepHolding(player)) return;
         player.resetFallDistance();
-        // Later than the hint of the game about sneaking, which is wrong here.
-        if (this.actionTicks == 4) player.displayClientMessage(Component.translatable("message.behindtheglass.caught"), true);
+        if (this.slipsOut(player)) return;
         if (this.mayCrush() && this.tip != null) {
             Set<BlockPos> hit = new HashSet<>();
             collect(hit, this.tip, 1.5, 1.5);
@@ -723,7 +725,10 @@ public class GallowsEntity extends HauntEntity {
         ServerPlayer player = this.held();
         if (!this.keepHolding(player)) return;
         player.resetFallDistance();
-        if (this.actionTicks < BITE_TICK) return;
+        if (this.actionTicks < BITE_TICK) {
+            this.slipsOut(player);
+            return;
+        }
         this.level().playSound(null, player.getX(), player.getY(), player.getZ(), ModRegistry.GALLOWS_EAT.get(), SoundSource.HOSTILE, 3, 1);
         this.heal(40);
         player.hurt(this.damageSources().source(EATEN, this), (float) (EAT_DAMAGE * HauntConfig.DAMAGE.get()));

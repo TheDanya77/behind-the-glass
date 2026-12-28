@@ -27,7 +27,8 @@ To test without installing: `./gradlew runClient`.
 | **The Knocker** | Knocks at the door you use most. | Strong, almost as fast as you sprint. Beats wooden doors down. | Do not open. If the door breaks, sprint. |
 | **The Ripper** | Next to a tree, like all of them. | Goes straight at you: digs through any block except bedrock, climbs walls, drops from the ceiling. | Walls only slow it down, obsidian the most. Do not hide, run: you sprint a little faster. |
 | **The Mauler** | Next to a tree, over three blocks tall, with glowing red eyes. | Comes running on all fours and stands up on two legs 30 blocks away. More than twice as fast as you. Jumps up to 34 blocks. Digs holes three blocks wide, climbs walls and ceilings. | You cannot outrun it. It crouches before a jump: step aside. It turns around at once, so do not stop moving. |
-| **The Gallows** | 50 blocks tall. Stands far away, higher than the trees. | Walks over trees and houses and crushes them. When it is close, a tentacle comes down, lifts you to its mouth and eats you. Eaten means dead, unless you hold a totem. | Sprinting keeps you just ahead. When the tentacle shoots down, jump aside. Caught: hit the tentacle, best together with a friend. Under more than 6 blocks of earth or stone it cannot reach you. |
+| **The Snatcher** | Next to a tree, on six long legs, wings folded on its back. | Fights on foot first. After some hits, when it is badly hurt, or when it cannot reach you, it opens its wings, grabs you, carries you 20 blocks up and drops you. | It opens its wings and shrieks before it flies: step aside or get under a roof. Caught: tap the sneak key again and again to slip out, the earlier the lower you fall. 10 damage frees you too, and then you float down. Almost dead, it flies away for good. |
+| **The Gallows** | 50 blocks tall. Stands far away, higher than the trees. | Walks over trees and houses and crushes them. When it is close, a tentacle comes down, lifts you to its mouth and eats you. Eaten means dead, unless you hold a totem. | Sprinting keeps you just ahead. When the tentacle shoots down, jump aside. Caught: tap the sneak key again and again to slip out, or hit the tentacle, best together with a friend. Under more than 6 blocks of earth or stone it cannot reach you. |
 
 **Morning:** when it gets light, they stop hunting, walk away to the north and disappear. The Gallows is too big to hide: it screams, breaks down and crumbles to dust, and drops whoever it is holding. Killing it (300 health) looks the same. Its tentacles can be hit too, also with arrows.
 
@@ -70,7 +71,7 @@ Stand inside your house, under a roof.
 | `/behindtheglass event watch_trees` | One of them next to a tree behind you. `watch_trees_group`: up to four. Needs trees 14 to 32 blocks away |
 | `/behindtheglass event watch_gallows` | The Gallows stands about 80 blocks away. It leaves when you look at it |
 | `/behindtheglass event knock` | Knocking (with a monster from phase 3) |
-| `/behindtheglass event hunt_tenant` | Attack. Also `hunt_bent`, `hunt_knocker`, `hunt_ripper`, `hunt_mauler`, `hunt_gallows` |
+| `/behindtheglass event hunt_tenant` | Attack. Also `hunt_bent`, `hunt_knocker`, `hunt_ripper`, `hunt_mauler`, `hunt_snatcher`, `hunt_gallows` |
 | `/behindtheglass phase 4` | Fixes the phase. `phase auto` returns to normal |
 | `/behindtheglass wake` | The visitor next to your bed |
 | `/behindtheglass clear` | Removes all monsters nearby |
@@ -90,7 +91,7 @@ Breaking windows, doors and other blocks also respects the `mobGriefing` gamerul
 - `haunt/HauntDirector`: decides what happens and when.
 - `entity/`: behaviour of the monsters. `client/model/`: animations.
 - `tools/spec.py`: the 3D models. Change it, then run `python tools/build_models.py .` (needs numpy and pillow).
-- `tools/import_sounds.py`: cuts the recorded sounds (all footsteps, knocks, two jumpscares).
+- `tools/import_sounds.py`: cuts the recorded sounds (footsteps, wing beats, knocks, two jumpscares).
 - `tools/make_sounds.py`: makes all other sounds. Run `python tools/make_sounds.py src/main/resources/assets/behindtheglass/sounds` (needs numpy, scipy and ffmpeg).
 
 All models and textures, and most sounds, were made for this mod. These sounds are recordings by other people:
@@ -101,6 +102,7 @@ All models and textures, and most sounds, were made for this mod. These sounds a
 | Tenant footsteps | Generated with [ElevenLabs](https://elevenlabs.io) |
 | Ripper footsteps | `hund-footsteps` (source unknown) |
 | Mauler footsteps | `mauler-footstep` (source unknown) |
+| Snatcher wings | `sound-for-flying-enity` (source unknown) |
 | Knocker jumpscare | `freesound_community-monster-scream-death-101123` |
 | Tenant jumpscare | `entity-scream-horror` |
 | Door knocks | "Door Knock Sound Effect", [Soundspace Sound Effects](https://www.youtube.com/shorts/iuYS5eQF0zM) |

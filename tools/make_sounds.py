@@ -6,7 +6,7 @@ import numpy as np,subprocess,sys,os,json
 from scipy.signal import butter,sosfilt,fftconvolve
 SR=44100; OUT=sys.argv[1]; ONLY=tuple(sys.argv[2:]);
 # Recorded sounds from import_sounds.py. Written here only when they are named on the command line.
-IMPORTED=('footstep','tenant_step','ripper_step','mauler_step','knock_','tap_glass','scare_tenant','scare_knocker'); os.makedirs(OUT,exist_ok=True); R=np.random.default_rng(66)
+IMPORTED=('footstep','tenant_step','ripper_step','mauler_step','wing','knock_','tap_glass','scare_tenant','scare_knocker'); os.makedirs(OUT,exist_ok=True); R=np.random.default_rng(66)
 T=lambda s:np.arange(int(SR*s))/SR
 noise=lambda n:R.standard_normal(n)
 def filt(x,lo=None,hi=None,o=2):
@@ -238,3 +238,12 @@ x=glottal(f,n,.09,.5)+.8*glottal(f*1.503,n,.09,.3)+.6*glottal(f*.5,n,.06,.4)+.3*
 x=formants(x,[(300,200,1),(820,860,.9),(1900,1000,.5)],5)*g
 for at in (2.5,2.72,3.1,3.5,3.62,4.0,4.3): m=int(.25*SR); q=T(.25); add(x,filt(noise(m),200,2600)*np.exp(-q/.03)*np.abs(x).max()*.7,at)   # the legs break
 save('gallows_death',room(loud(x,2.8),2.2,.6,2200),.97)
+
+# ---- The Snatcher: a dry insect rattle under a thin scream.
+R=np.random.default_rng(211)
+def rattle(d,lo,hi):
+    n=int(d*SR); rate=np.interp(np.linspace(0,1,n),[0,.4,1],[lo,hi,lo]); ph=np.cumsum(rate)/SR; return filt(noise(n),900,5200)*np.exp(-(ph%1)*5)
+for v in range(2):
+    d=[1.3,1.6][v]; n=int(d*SR); k=np.linspace(0,1,n); f=np.interp(k,[0,.2,.6,1],[[320,760,690,300],[280,620,840,260]][v])*(1+.05*smooth(n,28,-1,1))
+    x=formants(glottal(f,n,.12,.5)+.35*noise(n),[(900,1300,1),(2300,2700,.9),(3900,4100,.5)],5); x=x/np.abs(x).max()+rattle(d,26,58)*.5; save(f'snatcher_call{v+1}',room(loud(x,2.2)*env(n,.03,.5),.9,.4,4200),.9)
+v1=scream(1.6,430,980,240,.2,.8,[(1000,1400,1),(2500,2900,.9),(3800,4100,.5)],.9,5); v2=scream(1.6,90,170,60,.24,.8,[(400,560,1),(1000,1200,.8)],.9,6); x=scare(v1+.8*v2,466,.3); add(x,rattle(1.5,40,75),0,.35*np.abs(x).max()); save('scare_snatcher',x,.88)

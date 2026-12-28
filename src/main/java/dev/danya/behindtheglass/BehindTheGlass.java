@@ -1,6 +1,6 @@
 package dev.danya.behindtheglass;
 
-import dev.danya.behindtheglass.entity.GallowsEntity;
+import dev.danya.behindtheglass.entity.Grip;
 import dev.danya.behindtheglass.haunt.HauntCommands;
 import dev.danya.behindtheglass.haunt.HauntDirector;
 import dev.danya.behindtheglass.home.HomeTracker;
@@ -23,7 +23,7 @@ public class BehindTheGlass {
 
         HomeTracker.register(NeoForge.EVENT_BUS);
         HauntDirector.register(NeoForge.EVENT_BUS);
-        GallowsEntity.register(NeoForge.EVENT_BUS);
+        Grip.register(NeoForge.EVENT_BUS);
         NeoForge.EVENT_BUS.addListener(HauntCommands::register);
     }
 

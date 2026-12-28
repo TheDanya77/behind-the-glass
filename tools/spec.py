@@ -283,4 +283,36 @@ def gallows():
         w=6 if i<4 else 5 if i<9 else 4 if i<13 else 3 if i<17 else 2; g=root.part(f'g{i}',(0,-110+i*3,-14-i)); g.box(-w/2,-.4,-w/2,w,9,w,'raw' if i%4==3 else 'skin')
         if i<16: g.box(-.5,2,-w/2-1,1,2,2,'teeth').box(-.5,6,-w/2-1,1,2,2,'teeth')
     return root
-MODELS=dict(tenant=(tenant,256),bent=(bent,256),knocker=(knocker,256),ripper=(ripper,256),mauler=(mauler,256),gallows=(gallows,512))
+def snatcher():
+    """A crane fly the size of a man. Legs: leg_i turns outwards, up_i and lo_i bend in its plane. Wings point up and lie on the back when folded."""
+    r=random.Random(87); root=P('root',(0,24,0))
+    b=root.part('body',(0,-57,0),(14,0,0))
+    b.box(-7,-8,-9,14,14,18,'fur').box(-8,-6,-5,16,10,11,'fur',light=1.).box(-5,-11,-6,10,5,13,'fur').box(-5,5,-6,10,3,11,'fur')
+    tufts(b,[(x,-9+abs(x)*.5,z,r.randint(6,11),r.randint(8,40),-x*6) for x in (-5,-2.5,0,2.5,5) for z in (-5,-1,3,7)])
+    tufts(b,[(7*k,y,z,r.randint(5,8),r.randint(15,35),-50*k) for k in (1,-1) for y in (-4,1) for z in (-3,4)])
+    ab=b.part('abdomen',(0,-1,8),(-34,0,0)); ab.box(-6,-5,0,12,11,12,'fur').box(-5,-4,11,10,9,10,'fur',light=.6)
+    a2=ab.part('abdomen2',(0,0,20),(-18,0,0)); a2.box(-4,-3,0,8,7,11,'fur',light=.5).box(-2.5,-2,10,5,5,7,'raw').box(-.5,0,16,1,1,6,'bone')
+    tufts(ab,[(x,-4,z,r.randint(5,8),r.randint(40,65),-x*7) for x in (-4,0,4) for z in (3,10,17)])
+    nk=b.part('neck',(0,1,-8),(20,0,0)); nk.box(-4,-4,-6,8,8,8,'fur')
+    hd=nk.part('head',(0,1,-5),(-30,0,0))
+    hd.box(-6,-7,-8,12,9,10,'fur',light=1.).box(-4.5,-2,-9.5,9,8,8,'skin').box(-3.5,5,-9,7,6,6,'skin').box(-3,10,-8.4,6,2,5,'throat')
+    hd.box(-5,-4.5,-9,10,2,3,'skin',g=.1).box(-1,-1,-10,2,7,1,'skin').box(-1.9,7.2,-9.4,1,2,1,'void').box(.9,7.2,-9.4,1,2,1,'void')
+    for k in (1,-1):
+        x=5.2*k; hd.box(x-2.5,-3,-10.4,5,5,5,'skin',g=.15).box(x-2,-2.5,-11.2,4,4,4,'bugeye',g=.1)
+    for x,y in ((-2.6,-6.6),(1.6,-6.8),(-.6,-5.4)): hd.box(x,y,-8.7,1,1,1,'bugeye',g=.2)
+    teeth(hd,[-3+i for i in range(6)],10.5,-8.9,3,r)
+    jw=hd.part('jaw',(0,9.5,-3),(10,0,0)); jw.box(-3,1.4,-5.6,6,2,6,'skin').box(-2.5,.8,-5.2,5,1,5,'throat'); teeth(jw,[-2.6+i for i in range(5)],1.6,-5.6,2,r,up=True)
+    bd=hd.part('beard',(0,9,-4)); hair(bd,[(x,r.uniform(-4,1),z,r.randint(8,17)) for x in (-4.4,-3,3,3.8,-1,1) for z in (-1.5,1.5)],r)
+    for k,s in ((1,'l'),(-1,'r')):
+        an=hd.part(f'feeler_{s}',(2.5*k,-6,-6),(-50,-18*k,0)); an.box(-.5,-12,-.5,1,12,1,'limb'); a3=an.part(f'feeler2_{s}',(0,-11.6,0),(-34,0,0)); a3.box(-.5,-10,-.5,1,10,1,'limb',g=-.15)
+    for i in range(6):
+        k=1 if i<3 else -1; j=i%3; yaw=(38,90,140)[j]*-k
+        lg=root.part(f'leg_{i}',(6.5*k,-55,(-6,0,6)[j]),(0,yaw,0)); lg.box(-2.5,-2.5,-2.5,5,5,5,'limb')
+        up=lg.part(f'up_{i}',(0,0,0),(-38,0,0)); up.box(-1.5,0,-1.5,3,26,3,'limb').box(-2,2,-2,4,9,4,'limb').box(-2,23,-2,4,5,4,'limb',joint=1.)
+        lo=up.part(f'lo_{i}',(0,26,0),(46,0,0)); lo.box(-1,0,-1,2,31,2,'limb').box(-1.5,1,-1.5,3,8,3,'limb',joint=.7).box(-1.5,27,-1.5,3,3,3,'limb')
+        for t in range(3): c=lo.part(f'claw_{i}_{t}',(0,29.5,0),(-34,(t-1)*52,0)); c.box(-.5,0,-.5,1,6,1,'limb').box(-.5,5,-.5,1,3,1,'nail',g=-.1)
+    for k,s in ((1,'l'),(-1,'r')):
+        w=b.part(f'wing_{s}',(4.5*k,-8,0),(-78,0,9*k)); w.box(-1,-34,-3,2,35,2,'limb').box(-.5,-34,-1,1,34,15,'wing',g=0,at=0)
+        o=w.part(f'tip_{s}',(0,-34,0),(0,0,0)); o.box(-.5,-34,-3,1,34,2,'limb').box(-.5,-34,-1,1,34,19,'wing',g=0,at=34)
+    return root
+MODELS=dict(snatcher=(snatcher,256),tenant=(tenant,256),bent=(bent,256),knocker=(knocker,256),ripper=(ripper,256),mauler=(mauler,256),gallows=(gallows,512))

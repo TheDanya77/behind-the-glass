@@ -28,9 +28,11 @@ public enum Action {
     DIG,
     /** The Gallows: the tentacle comes down. */
     GRAB,
-    /** Carries somebody up to its mouth. */
+    /** Carries somebody up: the Gallows to its mouth, the Snatcher into the sky. */
     LIFT,
     EAT,
+    /** The Snatcher, almost dead: flies away and does not come back. */
+    FLEE,
     /** Crawls through a window. */
     SQUEEZE,
     /** Jumpscare, right in front of the player. */

@@ -250,6 +250,7 @@ public final class HauntDirector {
             weights.put(HauntEvent.HUNT_TENANT, hunt);
             weights.put(HauntEvent.HUNT_BENT, hunt);
             weights.put(HauntEvent.HUNT_RIPPER, phase == 4 ? 7 : 1);
+            weights.put(HauntEvent.HUNT_SNATCHER, phase == 4 ? 7 : 1);
             if (phase == 4) weights.put(HauntEvent.HUNT_MAULER, 6);
             // Rare. It flattens whatever it walks over.
             if (phase == 4) weights.put(HauntEvent.HUNT_GALLOWS, 2);
@@ -288,6 +289,7 @@ public final class HauntDirector {
             case HUNT_KNOCKER -> knock(player, haunt, layout, true);
             case HUNT_RIPPER -> huntFromDark(player, ModRegistry.RIPPER.get());
             case HUNT_MAULER -> huntFromDark(player, ModRegistry.MAULER.get());
+            case HUNT_SNATCHER -> huntFromDark(player, ModRegistry.SNATCHER.get());
             case HUNT_GALLOWS -> gallows(player, GALLOWS_DISTANCE, Action.HUNT);
         };
         if (done && event.isHunt()) {
@@ -388,7 +390,7 @@ public final class HauntDirector {
     private static boolean watchTrees(ServerPlayer player, @Nullable HomeLayout layout, int count) {
         ServerLevel level = player.serverLevel();
         List<Vec3> spots = treeSpots(player, layout);
-        List<EntityType<? extends HauntEntity>> types = new ArrayList<>(List.of(ModRegistry.TENANT.get(), ModRegistry.BENT.get(), ModRegistry.KNOCKER.get(), ModRegistry.RIPPER.get(), ModRegistry.MAULER.get()));
+        List<EntityType<? extends HauntEntity>> types = new ArrayList<>(List.of(ModRegistry.TENANT.get(), ModRegistry.BENT.get(), ModRegistry.KNOCKER.get(), ModRegistry.RIPPER.get(), ModRegistry.MAULER.get(), ModRegistry.SNATCHER.get()));
         Collections.shuffle(types, new Random(player.getRandom().nextLong()));
         List<Vec3> chosen = new ArrayList<>();
         List<EntityType<? extends HauntEntity>> who = new ArrayList<>();
@@ -594,6 +596,7 @@ public final class HauntDirector {
         if (type == ModRegistry.BENT.get()) return ModRegistry.SCREECH.get();
         if (type == ModRegistry.RIPPER.get()) return ModRegistry.RIPPER_CALL.get();
         if (type == ModRegistry.MAULER.get()) return ModRegistry.MAULER_HOWL.get();
+        if (type == ModRegistry.SNATCHER.get()) return ModRegistry.SNATCHER_CALL.get();
         return ModRegistry.STINGER.get();
     }
 

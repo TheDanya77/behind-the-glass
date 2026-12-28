@@ -1,5 +1,5 @@
 {
-  "fml.menu.mods.info.description.behindtheglass": "They learn where you live. Then they find the windows.\n\nBuild a house, and something will notice. First there are steps on the roof and a tap on the glass. Then a face at the window. Then a knock at the door you use most.\n\nSix monsters stalk you before they attack: the Tenant, the Bent, the Knocker, the Ripper, who does not need a door, the Mauler, who jumps farther than you can run, and the Gallows, fifty blocks tall, who eats you. Works in singleplayer and multiplayer.",
+  "fml.menu.mods.info.description.behindtheglass": "They learn where you live. Then they find the windows.\n\nBuild a house, and something will notice. First there are steps on the roof and a tap on the glass. Then a face at the window. Then a knock at the door you use most.\n\nSeven monsters stalk you before they attack: the Tenant, the Bent, the Knocker, the Ripper, who does not need a door, the Mauler, who jumps farther than you can run, the Snatcher, who drops you from the sky, and the Gallows, fifty blocks tall, who eats you. Works in singleplayer and multiplayer.",
   "itemGroup.behindtheglass": "Behind the Glass",
   "entity.behindtheglass.tenant": "The Tenant",
   "item.behindtheglass.tenant_spawn_egg": "The Tenant Spawn Egg",
@@ -11,6 +11,8 @@
   "item.behindtheglass.ripper_spawn_egg": "The Ripper Spawn Egg",
   "entity.behindtheglass.mauler": "The Mauler",
   "item.behindtheglass.mauler_spawn_egg": "The Mauler Spawn Egg",
+  "entity.behindtheglass.snatcher": "The Snatcher",
+  "item.behindtheglass.snatcher_spawn_egg": "The Snatcher Spawn Egg",
   "entity.behindtheglass.gallows": "The Gallows",
   "item.behindtheglass.gallows_spawn_egg": "The Gallows Spawn Egg",
   "subtitles.behindtheglass.tap_glass": "Something taps on glass",
@@ -30,6 +32,9 @@
   "subtitles.behindtheglass.mauler_growl": "The Mauler growls",
   "subtitles.behindtheglass.mauler_howl": "A howl",
   "subtitles.behindtheglass.scare_mauler": "The Mauler roars",
+  "subtitles.behindtheglass.wing": "Heavy wings beat",
+  "subtitles.behindtheglass.snatcher_call": "The Snatcher shrieks",
+  "subtitles.behindtheglass.scare_snatcher": "The Snatcher screams",
   "subtitles.behindtheglass.gallows_step": "The ground shakes",
   "subtitles.behindtheglass.gallows_call": "A deep call",
   "subtitles.behindtheglass.gallows_reach": "Something comes down",
@@ -100,6 +105,7 @@
   "commands.behindtheglass.debug.ready.open": "Not finished: there is a big hole in the roof or a wall.",
   "commands.behindtheglass.debug.ready.no_door": "Not finished: there is no door to the outside.",
   "commands.behindtheglass.debug.ready.empty": "Not a house yet: it needs a window, a bed or a chest.",
-  "message.behindtheglass.caught": "Hit the tentacle to break free!",
+  "message.behindtheglass.caught": "Tap %1$s again and again to slip out! %2$s",
+  "message.behindtheglass.snatched": "Tap %1$s again and again to slip out! %2$s",
   "death.attack.behindtheglass.eaten": "%1$s was eaten by %2$s"
 }

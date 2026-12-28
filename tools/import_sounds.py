@@ -16,13 +16,14 @@ STEPS = "audiopapkin-monster-footsteps-on-gravel-295850.mp3"
 TENANT_STEPS = "ElevenLabs_Heavy_aggressive_giant_monster_running_footsteps_pounding_hard_on_concrete_asphalt,_rapid_thunderous.mp3"
 RIPPER_STEP = "hund-footsteps.mp3"
 MAULER_STEP = "mauler-footstep.mp3"
+WINGS = "sound-for-flying-enity.mp3"
 DOOR = "Door Knock Sound Effect.mp3"
 WINDOW = "window-knock.mp3"
 TENANT = "entity-scream-horror.mp3"
 KNOCKER = "freesound_community-monster-scream-death-101123.mp3"
 
 # The recording is mostly deep bass that small speakers cannot play. Without some of it the gravel gets louder.
-LOW_CUT = {STEPS: 110, TENANT_STEPS: 170, MAULER_STEP: 140}
+LOW_CUT = {STEPS: 110, TENANT_STEPS: 170, MAULER_STEP: 140, WINGS: 65}
 # Screams are dense, so at full level they would be much louder than everything else.
 PEAK = {TENANT: 0.6, KNOCKER: 0.6}
 
@@ -33,6 +34,8 @@ CUTS = {
     # Only one step was recorded, so the variants differ in pitch.
     **{f"ripper_step{i + 1}": (RIPPER_STEP, 0.612, 0.95, 0.12, speed, 1.8) for i, speed in enumerate((1.0, 0.92, 1.07, 0.86))},
     **{f"mauler_step{i + 1}": (MAULER_STEP, 0.450, 1.02, 0.30, speed, 5.0) for i, speed in enumerate((1.0, 0.93, 1.07, 0.88))},
+    # One beat. The model needs 12 ticks for it.
+    **{f"wing{i + 1}": (WINGS, 1.03, 2.0, 0.30, speed, 3.0) for i, speed in enumerate((1.25, 1.15, 1.36))},
     "knock_soft1": (DOOR, 3.30, 4.75, 0.35, 1.0, 1.2),
     "knock_soft2": (DOOR, 3.30, 4.75, 0.35, 0.94, 1.2),
     "knock_hard1": (DOOR, 0.88, 2.20, 0.40, 1.0, 1.8),

@@ -129,6 +129,27 @@
       "behindtheglass:scare_mauler"
     ]
   },
+  "wing": {
+    "subtitle": "subtitles.behindtheglass.wing",
+    "sounds": [
+      "behindtheglass:wing1",
+      "behindtheglass:wing2",
+      "behindtheglass:wing3"
+    ]
+  },
+  "snatcher_call": {
+    "subtitle": "subtitles.behindtheglass.snatcher_call",
+    "sounds": [
+      "behindtheglass:snatcher_call1",
+      "behindtheglass:snatcher_call2"
+    ]
+  },
+  "scare_snatcher": {
+    "subtitle": "subtitles.behindtheglass.scare_snatcher",
+    "sounds": [
+      "behindtheglass:scare_snatcher"
+    ]
+  },
   "gallows_step": {
     "subtitle": "subtitles.behindtheglass.gallows_step",
     "sounds": [

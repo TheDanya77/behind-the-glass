@@ -31,6 +31,7 @@ public enum HauntEvent {
     HUNT_KNOCKER,
     HUNT_RIPPER,
     HUNT_MAULER,
+    HUNT_SNATCHER,
     HUNT_GALLOWS;
 
     public boolean isHunt() {

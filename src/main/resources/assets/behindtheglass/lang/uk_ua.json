@@ -1,5 +1,5 @@
 {
-  "fml.menu.mods.info.description.behindtheglass": "Вони дізнаються, де ти живеш. А потім знаходять вікна.\n\nПобудуй дім, і щось це помітить. Спершу кроки на даху і стук у скло. Потім обличчя у вікні. Потім стукіт у двері, якими ти ходиш найчастіше.\n\nШість монстрів стежать за тобою, перш ніж напасти: Мешканець, Вивернутий, Стукальник, Роздирач, якому двері не потрібні, Вовкулака, який стрибає далі, ніж ти встигнеш утекти, і Шибениця заввишки п'ятдесят блоків, яка тебе зжере. Працює в одиночній грі та в мультиплеєрі.",
+  "fml.menu.mods.info.description.behindtheglass": "Вони дізнаються, де ти живеш. А потім знаходять вікна.\n\nПобудуй дім, і щось це помітить. Спершу кроки на даху і стук у скло. Потім обличчя у вікні. Потім стукіт у двері, якими ти ходиш найчастіше.\n\nСім монстрів стежать за тобою, перш ніж напасти: Мешканець, Вивернутий, Стукальник, Роздирач, якому двері не потрібні, Вовкулака, який стрибає далі, ніж ти встигнеш утекти, Викрадач, який скидає з неба, і Шибениця заввишки п'ятдесят блоків, яка тебе зжере. Працює в одиночній грі та в мультиплеєрі.",
   "itemGroup.behindtheglass": "Behind the Glass",
   "entity.behindtheglass.tenant": "Мешканець",
   "item.behindtheglass.tenant_spawn_egg": "Яйце виклику: Мешканець",
@@ -11,6 +11,8 @@
   "item.behindtheglass.ripper_spawn_egg": "Яйце виклику: Роздирач",
   "entity.behindtheglass.mauler": "Вовкулака",
   "item.behindtheglass.mauler_spawn_egg": "Яйце виклику: Вовкулака",
+  "entity.behindtheglass.snatcher": "Викрадач",
+  "item.behindtheglass.snatcher_spawn_egg": "Яйце виклику: Викрадач",
   "entity.behindtheglass.gallows": "Шибениця",
   "item.behindtheglass.gallows_spawn_egg": "Яйце виклику: Шибениця",
   "subtitles.behindtheglass.tap_glass": "Щось стукає по склу",
@@ -30,6 +32,9 @@
   "subtitles.behindtheglass.mauler_growl": "Вовкулака гарчить",
   "subtitles.behindtheglass.mauler_howl": "Виття",
   "subtitles.behindtheglass.scare_mauler": "Вовкулака реве",
+  "subtitles.behindtheglass.wing": "Б'ють важкі крила",
+  "subtitles.behindtheglass.snatcher_call": "Викрадач верещить",
+  "subtitles.behindtheglass.scare_snatcher": "Викрадач кричить",
   "subtitles.behindtheglass.gallows_step": "Здригається земля",
   "subtitles.behindtheglass.gallows_call": "Глибокий поклик",
   "subtitles.behindtheglass.gallows_reach": "Щось опускається згори",
@@ -100,6 +105,7 @@
   "commands.behindtheglass.debug.ready.open": "Не готово: у даху або стіні велика діра.",
   "commands.behindtheglass.debug.ready.no_door": "Не готово: немає дверей надвір.",
   "commands.behindtheglass.debug.ready.empty": "Ще не дім: потрібне вікно, ліжко або скриня.",
-  "message.behindtheglass.caught": "Бий по щупальцю, щоб вирватися!",
+  "message.behindtheglass.caught": "Швидко натискай %1$s, щоб вислизнути! %2$s",
+  "message.behindtheglass.snatched": "Швидко натискай %1$s, щоб вислизнути! %2$s",
   "death.attack.behindtheglass.eaten": "%2$s зжирає гравця %1$s"
 }

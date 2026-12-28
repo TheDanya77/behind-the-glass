@@ -12,10 +12,13 @@ import dev.danya.behindtheglass.client.model.MaulerGeometry;
 import dev.danya.behindtheglass.client.model.MaulerModel;
 import dev.danya.behindtheglass.client.model.RipperGeometry;
 import dev.danya.behindtheglass.client.model.RipperModel;
+import dev.danya.behindtheglass.client.model.SnatcherGeometry;
+import dev.danya.behindtheglass.client.model.SnatcherModel;
 import dev.danya.behindtheglass.client.model.TenantGeometry;
 import dev.danya.behindtheglass.client.model.TenantModel;
 import dev.danya.behindtheglass.client.render.GallowsRenderer;
 import dev.danya.behindtheglass.client.render.HauntRenderer;
+import dev.danya.behindtheglass.client.render.SnatcherRenderer;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
@@ -33,6 +36,7 @@ public class BehindTheGlassClient {
     private static final ModelLayerLocation KNOCKER = new ModelLayerLocation(BehindTheGlass.id("knocker"), "main");
     private static final ModelLayerLocation RIPPER = new ModelLayerLocation(BehindTheGlass.id("ripper"), "main");
     private static final ModelLayerLocation MAULER = new ModelLayerLocation(BehindTheGlass.id("mauler"), "main");
+    private static final ModelLayerLocation SNATCHER = new ModelLayerLocation(BehindTheGlass.id("snatcher"), "main");
     private static final ModelLayerLocation GALLOWS = new ModelLayerLocation(BehindTheGlass.id("gallows"), "main");
 
     public BehindTheGlassClient(IEventBus modBus, ModContainer container) {
@@ -48,6 +52,7 @@ public class BehindTheGlassClient {
         event.registerLayerDefinition(KNOCKER, KnockerGeometry::create);
         event.registerLayerDefinition(RIPPER, RipperGeometry::create);
         event.registerLayerDefinition(MAULER, MaulerGeometry::create);
+        event.registerLayerDefinition(SNATCHER, SnatcherGeometry::create);
         event.registerLayerDefinition(GALLOWS, GallowsGeometry::create);
     }
 
@@ -57,6 +62,7 @@ public class BehindTheGlassClient {
         event.registerEntityRenderer(ModRegistry.KNOCKER.get(), context -> new HauntRenderer<>(context, new KnockerModel(context.bakeLayer(KNOCKER)), "knocker", 0.9F));
         event.registerEntityRenderer(ModRegistry.RIPPER.get(), context -> new HauntRenderer<>(context, new RipperModel(context.bakeLayer(RIPPER)), "ripper", 0.8F));
         event.registerEntityRenderer(ModRegistry.MAULER.get(), context -> new HauntRenderer<>(context, new MaulerModel(context.bakeLayer(MAULER)), "mauler", 1.0F));
+        event.registerEntityRenderer(ModRegistry.SNATCHER.get(), context -> new SnatcherRenderer(context, new SnatcherModel(context.bakeLayer(SNATCHER))));
         event.registerEntityRenderer(ModRegistry.GALLOWS.get(), context -> new GallowsRenderer(context, new GallowsModel(context.bakeLayer(GALLOWS))));
     }
 }
