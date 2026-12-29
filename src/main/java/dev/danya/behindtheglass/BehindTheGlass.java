@@ -5,6 +5,7 @@ import dev.danya.behindtheglass.haunt.HauntCommands;
 import dev.danya.behindtheglass.haunt.HauntDirector;
 import dev.danya.behindtheglass.home.HomeTracker;
 import dev.danya.behindtheglass.net.ModNetwork;
+import dev.danya.behindtheglass.voice.VoiceMemory;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
@@ -24,6 +25,7 @@ public class BehindTheGlass {
         HomeTracker.register(NeoForge.EVENT_BUS);
         HauntDirector.register(NeoForge.EVENT_BUS);
         Grip.register(NeoForge.EVENT_BUS);
+        VoiceMemory.register(NeoForge.EVENT_BUS);
         NeoForge.EVENT_BUS.addListener(HauntCommands::register);
     }
 

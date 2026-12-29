@@ -43,6 +43,8 @@ public class PlayerHaunt {
     public long nextEvent = -1;
     public long lastBedtimeVisitDay = -1;
     public boolean sleepRolled;
+    /** The player does not want their voice to be used. */
+    public boolean voiceOff;
     @Nullable public HauntEvent lastEvent;
     private final Map<BlockPos, Long> recentUses = new HashMap<>();
 
@@ -104,6 +106,7 @@ public class PlayerHaunt {
         tag.putLong("lastDay", this.lastDay);
         tag.putFloat("bedtime", this.bedtime);
         tag.putInt("forcedPhase", this.forcedPhase);
+        tag.putBoolean("voiceOff", this.voiceOff);
         ListTag list = new ListTag();
         this.candidates.forEach(c -> list.add(c.save()));
         tag.put("homes", list);
@@ -116,6 +119,7 @@ public class PlayerHaunt {
         haunt.lastDay = tag.getLong("lastDay");
         haunt.bedtime = tag.getFloat("bedtime");
         haunt.forcedPhase = tag.getInt("forcedPhase");
+        haunt.voiceOff = tag.getBoolean("voiceOff");
         ListTag list = tag.getList("homes", Tag.TAG_COMPOUND);
         for (int i = 0; i < list.size(); i++) haunt.candidates.add(HomeCandidate.load(list.getCompound(i)));
         return haunt;

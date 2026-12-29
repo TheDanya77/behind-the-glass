@@ -75,6 +75,16 @@ The phase goes up every 2 nights (`nightsPerPhase` in the config).
 
 **Was that you?** In multiplayer you sometimes hear a friend walk, dig, eat or open a chest nearby, while they are really far away. Only you hear it. In caves it is only digging.
 
+**Real voices.** With [Simple Voice Chat](https://modrinth.com/plugin/simple-voice-chat) on the server and on your computers, the monsters also use what your friends really said. You hear a friend's voice nearby, or outside the door after a knock, while the friend is far away. Not in caves, and every phrase is used only once. The mod works without the voice chat too.
+
+What happens to your voice:
+
+- The server remembers up to 8 phrases per player, each at most 5 seconds long. They stay in its memory, are never saved to disk, and are deleted when you leave or the server stops.
+- As soon as two players are online, everybody in the voice chat gets a message about it. Nothing is recorded before that.
+- Voice chat groups and whispering are never recorded. Anything else you say in the voice chat may be played to any other player.
+- `/behindtheglass voice off` deletes your phrases and stops it for you, also after a restart. `voice on` allows it again. No cheats needed.
+- The owner of the server can turn it off for everybody with `friendVoices = false`, or with `allow_recording=false` in the config of the voice chat.
+
 **In caves** it starts quietly: somebody mines in the dark and stops when you stop to listen, torches behind you go out, and eyes look at you out of a dark tunnel. The torches drop as items, and without light ordinary monsters can spawn there too.
 
 **Caves are not safe.** From 10 blocks below the surface, the Tenant, the Bent, the Ripper and the Snatcher can come out of a dark part of the cave, 18 to 30 blocks away. This happens less often than on the surface, and only at night. Light and closed walls help, but the Ripper can also dig down from the surface to 45 blocks. The Mauler and the Gallows always start on the surface.
@@ -105,6 +115,7 @@ Stand inside your house, under a roof.
 | `/behindtheglass event knock` | Knocking (with a monster from phase 3) |
 | `/behindtheglass event footsteps` | The steps that get louder on one spot |
 | `/behindtheglass event friend` | Sounds of a friend. Needs another player at least 48 blocks away |
+| `/behindtheglass event friend_voice` | A phrase of a friend. The friend must be at least 48 blocks away, must have talked in the voice chat outside of groups, and then be quiet for 5 seconds. By itself, the mod only uses phrases older than 2 minutes |
 | `/behindtheglass event pickaxe` | Mining in the dark. Also `torches_out` and `cave_eyes`. All three need a cave at least 10 blocks deep |
 | `/behindtheglass event hunt_tenant` | Attack. Also `hunt_bent`, `hunt_knocker`, `hunt_ripper`, `hunt_mauler`, `hunt_snatcher`, `hunt_gallows` |
 | `/behindtheglass player_event <player> hunt_tenant` | The same as `event`, but for another player. Works with every event, also from the server console |
@@ -121,6 +132,7 @@ Monsters do not attack in creative mode, and nothing happens on Peaceful. By day
 Breaking windows, doors and other blocks also respects the `mobGriefing` gamerule.
 `digBlocks = false` stops the Ripper and the Mauler from digging and the Gallows from crushing trees and houses. **It really damages your house.** Broken blocks and the contents of chests drop as items.
 `putOutTorches = false` keeps your torches in caves burning.
+`friendVoices = false` stops the monsters from using the voices of players.
 `cameraScares = false` turns off camera movement in jumpscares.
 
 ## Where things are

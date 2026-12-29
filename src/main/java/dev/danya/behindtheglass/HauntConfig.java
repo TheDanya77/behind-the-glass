@@ -27,6 +27,9 @@ public final class HauntConfig {
     public static final ModConfigSpec.BooleanValue PUT_OUT_TORCHES = B
             .comment("Torches behind you in caves may go out and drop as items (also needs the mobGriefing gamerule).")
             .define("putOutTorches", true);
+    public static final ModConfigSpec.BooleanValue FRIEND_VOICES = B
+            .comment("With Simple Voice Chat: the server remembers short phrases of the players, and monsters use them. Only in memory. Every player is told and can turn it off for themselves.")
+            .define("friendVoices", true);
     public static final ModConfigSpec.BooleanValue SLEEP_SCARES = B
             .comment("Something may wake you up at night.")
             .define("sleepScares", true);

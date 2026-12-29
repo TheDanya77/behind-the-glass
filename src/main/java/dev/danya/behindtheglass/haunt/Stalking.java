@@ -5,6 +5,7 @@ import dev.danya.behindtheglass.ModRegistry;
 import dev.danya.behindtheglass.home.HomeLayout;
 import dev.danya.behindtheglass.util.CaveSpots;
 import dev.danya.behindtheglass.util.Sight;
+import dev.danya.behindtheglass.voice.VoiceMemory;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -37,6 +38,9 @@ final class Stalking {
 
     /** Closer than this, the friend could really have made the sound. */
     private static final double FRIEND_AWAY = 48;
+
+    private static final float DOOR_VOICE_CHANCE = 0.5F;
+    private static final int DOOR_VOICE_DELAY = 50;
 
     private static final int HIT_TICKS = 4;
     private static final int HITS_PER_BLOCK = 7;
@@ -94,6 +98,40 @@ final class Stalking {
             default -> openChest(player, Vec3.atCenterOf(chest));
         }
         return true;
+    }
+
+    /** Friends who are far away and have said something that can be used. */
+    static List<ServerPlayer> voices(ServerPlayer player, boolean onlyOld) {
+        if (!VoiceMemory.isEnabled() || !VoiceMemory.isConnected(player) || !hasDistantFriend(player)) return List.of();
+        return player.server.getPlayerList().getPlayers().stream()
+                .filter(other -> other != player && !other.isSpectator() && (onlyOld ? VoiceMemory.hasOld(other) : VoiceMemory.hasAny(other))).toList();
+    }
+
+    /** What a friend said some time ago, behind a tree or in the next room. */
+    static boolean friendVoice(EventAttempt attempt, ServerPlayer player) {
+        if (!VoiceMemory.isInstalled()) return attempt.fail("no_voice_chat");
+        if (!VoiceMemory.isEnabled()) return attempt.fail("voices_off");
+        if (!VoiceMemory.isConnected(player)) return attempt.fail("voice_listener");
+        if (!hasDistantFriend(player)) return attempt.fail("no_friend", (int) FRIEND_AWAY);
+        List<ServerPlayer> friends = voices(player, true);
+        if (friends.isEmpty()) friends = voices(player, false);
+        if (friends.isEmpty()) return attempt.fail("no_voices");
+        return speak(player, friends, soundPlace(player, 8, 14).add(0, 1, 0));
+    }
+
+    /** Sometimes the one who knocks also says something. */
+    static void voiceAtDoor(ServerPlayer player, Vec3 feet) {
+        if (player.getRandom().nextFloat() >= DOOR_VOICE_CHANCE || voices(player, true).isEmpty()) return;
+        ServerLevel level = player.serverLevel();
+        HauntDirector.later(DOOR_VOICE_DELAY, () -> {
+            // The friend may have come here or started to talk.
+            List<ServerPlayer> friends = voices(player, true);
+            if (isHere(player, level) && !friends.isEmpty()) speak(player, friends, feet.add(0, 1.6, 0));
+        });
+    }
+
+    private static boolean speak(ServerPlayer player, List<ServerPlayer> friends, Vec3 pos) {
+        return VoiceMemory.speak(friends.get(player.getRandom().nextInt(friends.size())), player, pos, player.getRandom());
     }
 
     /** Past the player, not towards them. */

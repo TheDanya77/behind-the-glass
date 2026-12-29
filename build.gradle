@@ -26,6 +26,18 @@ sourceSets.main.resources {
 }
 
 repositories {
+    exclusiveContent {
+        forRepository {
+            maven { url = 'https://maven.maxhenkel.de/repository/public' }
+        }
+        filter { includeGroup 'de.maxhenkel.voicechat' }
+    }
+    exclusiveContent {
+        forRepository {
+            maven { url = 'https://api.modrinth.com/maven' }
+        }
+        filter { includeGroup 'maven.modrinth' }
+    }
     // Add here additional repositories if required by some of the dependencies below.
 }
 
@@ -115,6 +127,12 @@ configurations {
 }
 
 dependencies {
+    // Optional at runtime: only voice/VoicePlugin uses it, and only Simple Voice Chat loads that class.
+    compileOnly "de.maxhenkel.voicechat:voicechat-api:${voicechat_api_version}"
+    // Start the game with the voice chat: gradlew runClient -PvoiceChat
+    if (project.hasProperty('voiceChat')) {
+        localRuntime "maven.modrinth:simple-voice-chat:neoforge-${minecraft_version}-${voicechat_mod_version}"
+    }
     // Example optional mod dependency with JEI
     // The JEI API is declared for compile time use, while the full JEI artifact is used at runtime
     // compileOnly "mezz.jei:jei-${mc_version}-common-api:${jei_version}"

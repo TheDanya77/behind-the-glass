@@ -18,6 +18,7 @@ import dev.danya.behindtheglass.home.WindowSpot;
 import dev.danya.behindtheglass.net.DreadPayload;
 import dev.danya.behindtheglass.util.CaveSpots;
 import dev.danya.behindtheglass.util.Sight;
+import dev.danya.behindtheglass.voice.VoiceMemory;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -129,6 +130,7 @@ public final class HauntDirector {
         long now = level.getGameTime();
         // Before the spectator check: flying through the walls is the best way to look at the scan.
         if (haunt.debug) HouseDebug.tick(player, haunt, ticks);
+        VoiceMemory.tick(player, haunt);
         if (player.isSpectator() || !player.isAlive()) return;
 
         if (ticks % 100 == 0) HomeTracker.sample(player, haunt);
@@ -264,7 +266,12 @@ public final class HauntDirector {
             if (phase >= 2) weights.put(HauntEvent.WATCH_GALLOWS, 3);
             if (phase >= 2 && home) weights.put(HauntEvent.WATCH_FROM_INSIDE, 12);
         }
-        if (Stalking.hasDistantFriend(player)) weights.put(HauntEvent.FRIEND, 9);
+        if (Stalking.hasDistantFriend(player)) {
+            // In a cave a voice gives itself away, digging does not.
+            boolean voice = !inCave(player, haunt) && !Stalking.voices(player, true).isEmpty();
+            weights.put(HauntEvent.FRIEND, voice ? 5 : 9);
+            if (voice) weights.put(HauntEvent.FRIEND_VOICE, 8);
+        }
         if (phase >= 3) {
             int hunt = phase == 4 ? 9 : 2;
             weights.put(HauntEvent.HUNT_TENANT, hunt);
@@ -325,6 +332,7 @@ public final class HauntDirector {
             case WATCH_FROM_INSIDE -> watchFromInside(attempt, player, layout);
             case KNOCK -> knock(attempt, player, haunt, layout, false);
             case FRIEND -> Stalking.friend(attempt, player);
+            case FRIEND_VOICE -> Stalking.friendVoice(attempt, player);
             case PICKAXE -> Stalking.pickaxe(attempt, player);
             case TORCHES_OUT -> Stalking.torchesOut(attempt, player, layout);
             case CAVE_EYES -> caveEyes(attempt, player, layout);
@@ -583,12 +591,14 @@ public final class HauntDirector {
             // Early on there is nobody behind the door. That comes later.
             Vec3 sound = Vec3.atCenterOf(door.pos());
             level.playSound(null, sound.x, sound.y, sound.z, ModRegistry.KNOCK_SOFT.get(), SoundSource.HOSTILE, 1.5F, 1.0F);
+            Stalking.voiceAtDoor(player, pos);
             return true;
         }
         if (attempt.observed(pos)) return attempt.fail("no_door");
         KnockerEntity knocker = spawn(player, ModRegistry.KNOCKER.get(), pos, Vec3.atCenterOf(door.pos()), Action.KNOCK);
         if (knocker == null) return false;
         knocker.setDoor(door, breakIn);
+        if (!breakIn) Stalking.voiceAtDoor(player, pos);
         return true;
     }
 

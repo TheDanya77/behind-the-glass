@@ -28,6 +28,8 @@ public enum HauntEvent {
     KNOCK,
     /** The sounds of a friend who is somewhere else. Multiplayer only. */
     FRIEND,
+    /** Something a friend really said in voice chat, from a place where no friend is. */
+    FRIEND_VOICE,
     /** Somebody mines in the dark of the cave, and listens when you listen. */
     PICKAXE,
     /** Your torches go out behind you. */

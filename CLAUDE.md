@@ -6,7 +6,7 @@ Player-facing description, commands and config: see `README.md`.
 
 ## Status
 
-`build` passes against the real game. The house scan, automatic home detection and `/behindtheglass debug` were checked on a headless game test server. The Tenant, the Bent and the Knocker were also checked there walking through open and closed doors, the Ripper and the Mauler digging, climbing and dropping from ceilings, the long jumps of the Mauler, and the tree events. The Gallows was tested there too, and once in the real client with screenshots: walking, crushing a house, catching and eating. The Snatcher was tested the same way, and seen in the client: jumpscare, swoop, carrying, dropping and flying away. The events in `Stalking` were checked on the game test server by the sounds each player receives, and `cave_eyes` in the client with screenshots. Nobody has listened to `steps_end` in the game yet. Nobody has seen the Mauler in the client yet. The author has started the client, but "Test in game" is not finished.
+`build` passes against the real game. The house scan, automatic home detection and `/behindtheglass debug` were checked on a headless game test server. The Tenant, the Bent and the Knocker were also checked there walking through open and closed doors, the Ripper and the Mauler digging, climbing and dropping from ceilings, the long jumps of the Mauler, and the tree events. The Gallows was tested there too, and once in the real client with screenshots: walking, crushing a house, catching and eating. The Snatcher was tested the same way, and seen in the client: jumpscare, swoop, carrying, dropping and flying away. The events in `Stalking` were checked on the game test server by the sounds each player receives, and `cave_eyes` in the client with screenshots. The voices were checked with a dedicated server and two real clients with Simple Voice Chat, using test tones instead of speech: nobody has heard a real voice yet, and whispering was not tested. Nobody has listened to `steps_end` in the game yet. Nobody has seen the Mauler in the client yet. The author has started the client, but "Test in game" is not finished.
 
 1. Done: the build compiles without errors.
 2. Then start the client and go through "Test in game" below.
@@ -18,6 +18,7 @@ Player-facing description, commands and config: see `README.md`.
 ./gradlew build        # jar goes to build/libs (Windows: gradlew.bat build)
 ./gradlew runClient    # dev client
 ./gradlew runServer    # dedicated server; run it after touching client or network code
+./gradlew runClient -PvoiceChat   # with Simple Voice Chat, also for runServer
 nix-shell -p jdk21 --run "./gradlew build"   # NixOS
 ```
 
@@ -32,6 +33,7 @@ There are no automated tests. A change is done when `build` passes and the behav
 - All models and textures are original. Do not copy characters or assets from other games.
 - Sounds are synthesized, except the recordings that the author chose: footsteps, wing beats, door and window knocks, and the jumpscares of the Tenant and the Knocker.
 - It should run next to Create and Create Aeronautics. Do not depend on them.
+- Simple Voice Chat is optional. The mod must start and work without it.
 
 ## Code map
 
@@ -55,6 +57,8 @@ Paths are relative to `src/main/java/dev/danya/behindtheglass/`.
 | `entity/Grip` | For monsters that carry a player as a passenger (`Grip.Holder`): blocks dismounting, lets go on logout, counts the presses of the sneak key |
 | `item/HunterSword`, `item/DiaryItem` | Swords with double damage against `HauntEntity` and one power each. The diary opens `client/DiaryScreen`, its pages are in the language files (`book.behindtheglass.<volume>.<page>`, at most 14 lines of about 20 letters) |
 | `haunt/Stalking` | Steps on one spot, false friend sounds, and what happens in caves before a hunt. Sounds of friends are vanilla sounds with vanilla pitch, and go to one player only |
+| `voice/VoiceMemory` | Phrases of the players: permission, choosing, forgetting. Must not import anything from the voice chat |
+| `voice/VoicePlugin` | The only class that uses the API of Simple Voice Chat, which finds it by its annotation. Records on the voice thread, checks and plays on background threads |
 | `util/CaveSpots` | Dark places in a cave from which a monster can walk to the player |
 | `haunt/EventAttempt` | One try to start an event: who would see it, and the reason for the command if it fails |
 | `util/Sight` | Line of sight that goes through glass |
@@ -104,6 +108,9 @@ The author wants a new `mod_version` in `gradle.properties` with **every** chang
 - **Keep client classes off the server.** Only `client/` may import `net.minecraft.client`. `ModNetwork` touches `ScareClient` only inside handler lambdas.
 - **Breaking blocks** needs the config option and `EventHooks.canEntityGrief()`.
 - **Private sounds** go through `HauntDirector.whisperTo()`. Sounds everybody should hear use `level.playSound(null, ...)`.
+- **Voices are private.** Record only through `VoiceMemory.mayRecord()`: the player was told, did not say no, and the server allows it. Never groups or whispering, never to disk, never into a log. If this changes, the notice in both language files and the README must change too.
+- **Only `voice/VoicePlugin` may import `de.maxhenkel.voicechat`.** Any other class would crash the game when the voice chat is missing.
+- **`/behindtheglass voice` is for everybody**, so every other subcommand needs `cheat(...)`.
 - **The scan is limited** to 6000 cells and runs every 30 seconds per player near home. Do not run it every tick.
 
 ## Adding things
@@ -131,7 +138,8 @@ Use a new world with cheats, survival mode, night. Monsters do not attack in cre
 9. In a cave deeper than 10 blocks, `event hunt_tenant`: it comes out of the dark, not through the wall. Try `player_event <friend> hunt_bent` too.
 10. In a dark cave with a few torches behind you: `event pickaxe` (stand still: it stops), `torches_out`, `cave_eyes`. On the surface `event footsteps`: one spot, louder and louder, then the ending.
 11. With a friend more than 48 blocks away, `event friend` several times: only you hear it.
-12. Join a dedicated server with two players: no crash on start, private sounds reach only one player.
+12. With Simple Voice Chat and a friend more than 48 blocks away: the friend talks outside of groups, waits 5 seconds, then `event friend_voice`. `voice off` deletes everything.
+13. Join a dedicated server with two players: no crash on start, private sounds reach only one player.
 
 ## Style
 

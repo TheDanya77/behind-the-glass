@@ -95,3 +95,11 @@ Seven monsters stalk you before they attack: the Tenant, the Bent, the Knocker, 
 # stop your mod loading on the server for example.
 #[features.${mod_id}]
 #openGLVersion="[3.2,)"
+
+# Monsters use the voices of friends if this is installed.
+[[dependencies.${mod_id}]]
+    modId="voicechat"
+    type="optional"
+    versionRange="[1.21.1-2.5.0,)"
+    ordering="NONE"
+    side="BOTH"
