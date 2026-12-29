@@ -103,6 +103,8 @@ public class GallowsEntity extends HauntEntity implements Grip.Holder {
     private static final double SIGHT = 200;
     private static final double SEARCH_RANGE = 80;
     private static final int STARE_PATIENCE = 90;
+    /** Cosine of the angle to the corner of the screen, with the highest field of view and some room for its width. */
+    private static final double WIDE_SCREEN = 0.2;
     private static final int DEBRIS_PER_STEP = 6;
 
     /** Dying: screams at the sky, the legs give way, it hits the ground and crumbles. */
@@ -754,6 +756,20 @@ public class GallowsEntity extends HauntEntity implements Grip.Holder {
         return !player.isSpectator() && !player.isSleeping() && Sight.canSeePoint(player, this.facePosition(), minDot, SIGHT);
     }
 
+    /** Any part of it. Under a tree the face is hidden, but the legs are not. */
+    private boolean isInView(Player player) {
+        if (this.seenBy(player, WIDE_SCREEN)) return true;
+        if (player.isSpectator() || player.isSleeping()) return false;
+        for (double height = 3; height <= HIP_HEIGHT; height += 7) {
+            if (Sight.canSeePoint(player, this.position().add(0, height, 0), WIDE_SCREEN, SIGHT)) return true;
+        }
+        for (int i = 0; i < LEGS; i++) {
+            Vec3 ankle = new Vec3(this.entityData.get(FEET[i])).add(0, FOOT, 0);
+            if (Sight.canSeePoint(player, ankle, WIDE_SCREEN, SIGHT) || Sight.canSeePoint(player, ankle.add(0, SHIN * 0.5, 0), WIDE_SCREEN, SIGHT)) return true;
+        }
+        return false;
+    }
+
     /** Stands far away between the hills, higher than every tree. */
     @Override
     protected void tickWatch() {
@@ -784,11 +800,12 @@ public class GallowsEntity extends HauntEntity implements Grip.Holder {
         if (nearest != null) {
             Vec3 away = this.position().subtract(nearest.position());
             this.turnTo(this.position().add(away), 2);
-            this.walk(this.forward(), LEAVE_SPEED);
+            // Not where it looks: while it is still turning, that would be towards the player.
+            this.walk(away, LEAVE_SPEED);
         }
         boolean stuck = this.actionTicks > 40 && this.motion.lengthSqr() < 0.001;
         if (nearest == null || stuck || this.actionTicks > 600 || this.actionTicks % 10 == 0 && this.grabDistance(nearest) > 40
-                && this.level().players().stream().noneMatch(player -> this.seenBy(player, Sight.ON_SCREEN))) this.discard();
+                && this.level().players().stream().noneMatch(this::isInView)) this.discard();
     }
 
     // ------------------------------------------------------------------ passengers

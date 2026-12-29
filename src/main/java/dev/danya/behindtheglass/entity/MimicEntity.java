@@ -19,7 +19,11 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.attributes.DefaultAttributes;
 import net.minecraft.world.entity.ai.control.BodyRotationControl;
+import net.minecraft.world.entity.ai.control.MoveControl;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -47,8 +51,10 @@ public class MimicEntity extends TenantEntity {
     public static final int TRANSFORM_TICKS = 62;
 
     private static final double REVEAL_DISTANCE = 6.5;
-    /** Closer than this it stops working and only stands there. */
-    private static final double LISTEN_DISTANCE = 12;
+    private static final double TOUCH_DISTANCE = 2.6;
+    /** Turns like somebody with a mouse, in curves and not on the spot. Degrees per tick. */
+    private static final float TURN_SPEED = 22;
+    private static final double PLAYER_STEP = 0.6;
     private static final double SPEAK_DISTANCE = 34;
     private static final int MAX_WORDS = 3;
     private static final int WORDS_DELAY = 180;
@@ -66,6 +72,12 @@ public class MimicEntity extends TenantEntity {
 
     public MimicEntity(EntityType<? extends MimicEntity> type, Level level) {
         super(type, level);
+        this.moveControl = new MoveControl(this) {
+            @Override
+            protected float rotlerp(float from, float to, float max) {
+                return super.rotlerp(from, to, MimicEntity.this.isDisguised() ? TURN_SPEED : max);
+            }
+        };
     }
 
     @Override
@@ -77,7 +89,7 @@ public class MimicEntity extends TenantEntity {
 
     /** Skin, name, armour and the thing in the hand, as they are right now. */
     public void disguise(ServerPlayer friend, @Nullable BlockPos trunk) {
-        this.work = new FakePlayerWork(this, trunk);
+        this.setStep(PLAYER_STEP);
         this.entityData.set(FRIEND, Optional.of(friend.getUUID()));
         this.entityData.set(DISGUISED, true);
         this.setCustomName(friend.getDisplayName().copy());
@@ -86,6 +98,13 @@ public class MimicEntity extends TenantEntity {
             this.setItemSlot(slot, friend.getItemBySlot(slot).copy());
             this.setDropChance(slot, 0);
         }
+        this.work = new FakePlayerWork(this, trunk);
+    }
+
+    /** A player has to jump up a block, a monster does not. */
+    private void setStep(double height) {
+        AttributeInstance step = this.getAttribute(Attributes.STEP_HEIGHT);
+        if (step != null) step.setBaseValue(height);
     }
 
     public boolean isDisguised() {
@@ -123,34 +142,22 @@ public class MimicEntity extends TenantEntity {
         }
         ServerPlayer victim = this.victim();
         Player near = this.level().getNearestPlayer(this.getX(), this.getY(), this.getZ(), LOST_DISTANCE, player -> player instanceof Player other && canHunt(other));
-        if (near instanceof ServerPlayer player && this.distanceTo(player) < REVEAL_DISTANCE && Sight.clear(this.level(), this.getEyePosition(), player.getEyePosition())) {
+        // While it comes over itself, only somebody who almost touches it finds out early.
+        double tooClose = this.work != null && this.work.isVisiting() ? TOUCH_DISTANCE : REVEAL_DISTANCE;
+        if (near instanceof ServerPlayer player && this.distanceTo(player) < tooClose && Sight.clear(this.level(), this.getEyePosition(), player.getEyePosition())) {
             this.reveal(player);
             return;
         }
         if ((victim == null || near == null || this.life > MAX_WAIT) && !Sight.observed(this, Sight.ON_SCREEN)) {
+            if (this.work != null) this.work.dropLoot();
             this.discard();
             return;
         }
         if (near != null) this.greet(near);
-        boolean busy = near != null && victim != null && this.greeting <= 0 && this.distanceTo(near) > LISTEN_DISTANCE && this.work != null;
-        if (busy) this.work.tick(victim);
-        else if (this.work != null) this.work.interrupt();
         if (near != null && victim != null) this.talk(near, victim);
-        if (busy && this.work.isWalking()) {
-            Vec3 way = this.getEyePosition().add(Vec3.directionFromRotation(4, this.getYRot()).scale(4));
-            this.getLookControl().setLookAt(way.x, way.y, way.z, 10, 10);
-            return;
-        }
-        this.stopMoving();
-        if (busy) return;
-        // It turns its back on whoever comes, and never looks at them.
-        if (near != null) {
-            Vec3 away = this.position().subtract(near.position());
-            this.setYRot(Mth.approachDegrees(this.getYRot(), (float) (Mth.atan2(away.z, away.x) * Mth.RAD_TO_DEG) - 90, 6));
-        }
-        Vec3 ahead = Vec3.directionFromRotation(6, this.getYRot() + Mth.sin(this.life * 0.03F) * 9);
-        Vec3 look = this.getEyePosition().add(ahead.scale(4));
-        this.getLookControl().setLookAt(look.x, look.y, look.z, 4, 4);
+        if (victim == null || this.work == null) this.stopMoving();
+        else if (this.work.tick(victim)) this.reveal(victim);
+        else if (this.getNavigation().isDone()) this.stopMoving();
     }
 
     private void talk(Player near, ServerPlayer victim) {
@@ -160,7 +167,11 @@ public class MimicEntity extends TenantEntity {
         }
     }
 
-    /** Two quick bows, the way players say hello. It answers, but it does not turn around. */
+    void bow() {
+        this.greeting = GREETING_TICKS;
+    }
+
+    /** Two quick bows, the way players say hello. It answers them, too. */
     private void greet(Player near) {
         if (near.isCrouching() && !this.sawBow && this.greeting <= 0 && this.distanceTo(near) < SPEAK_DISTANCE) this.greeting = GREETING_TICKS;
         this.sawBow = near.isCrouching();
@@ -207,6 +218,8 @@ public class MimicEntity extends TenantEntity {
         }
         if (time < TRANSFORM_TICKS) return;
         this.entityData.set(DISGUISED, false);
+        this.setStep(DefaultAttributes.getSupplier(ModRegistry.MIMIC.get()).getBaseValue(Attributes.STEP_HEIGHT));
+        if (this.work != null) this.work.dropLoot();
         for (EquipmentSlot slot : EquipmentSlot.values()) this.setItemSlot(slot, ItemStack.EMPTY);
         this.enrage(RAGE);
         this.startHunt();

@@ -22,7 +22,7 @@ public final class HauntConfig {
             .comment("The Knocker may break wooden doors (also needs the mobGriefing gamerule).")
             .define("breakDoors", true);
     public static final ModConfigSpec.BooleanValue DIG_BLOCKS = B
-            .comment("The Ripper and the Mauler may dig through any block that can be broken, the Gallows may crush trees and houses, and the False Friend may fell trees, dig and build, but not near your home (also needs the mobGriefing gamerule).")
+            .comment("The Ripper and the Mauler may dig through any block that can be broken, the Gallows may crush trees and houses, and the False Friend may fell trees and mine ores, but not near your home (also needs the mobGriefing gamerule).")
             .define("digBlocks", true);
     public static final ModConfigSpec.BooleanValue PUT_OUT_TORCHES = B
             .comment("Torches behind you in caves may go out and drop as items (also needs the mobGriefing gamerule).")

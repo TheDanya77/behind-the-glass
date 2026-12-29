@@ -57,7 +57,7 @@ Paths are relative to `src/main/java/dev/danya/behindtheglass/`.
 | `entity/GallowsEntity` | The 50-block giant. No navigation and no collisions: it glides, six feet are planted in the world, a tentacle carries the player as a passenger |
 | `entity/SnatcherEntity` | Ordinary hunter on foot that sometimes flies: `WINDUP`, `CHARGE` (swoop), `LIFT`, then it drops the player. `FLEE` when almost dead |
 | `entity/MimicEntity` | The False Friend. A Tenant that looks like a player until `TRANSFORM`. Its tick constants drive the entity, `DisguiseModel` and the sound `transform` together |
-| `entity/FakePlayerWork` | What the False Friend does while nobody is close: fells trees, digs, builds, walks. Asks `mayChange()` before every block: config, `mobGriefing`, and never near the home of the victim |
+| `entity/FakePlayerWork` | What the False Friend does until it changes, as goals: gather (nearest tree or visible ore), collect the drops, visit the victim, hello, turn away. No walking without a reason. Its loot drops when it changes. Asks `mayChange()` before every block: config, `mobGriefing`, and never near the home of the victim |
 | `client/MapGhosts` | Shows the False Friend as a player on the radar of map mods (tested with Xaero's Minimap and JourneyMap): an undrawn player on the client in the same place, while the False Friend counts as invisible there |
 | `entity/Grip` | For monsters that carry a player as a passenger (`Grip.Holder`): blocks dismounting, lets go on logout, counts the presses of the sneak key |
 | `item/HunterSword`, `item/DiaryItem` | Swords with double damage against `HauntEntity` and one power each. The diary opens `client/DiaryScreen`, its pages are in the language files (`book.behindtheglass.<volume>.<page>`, at most 14 lines of about 20 letters) |
@@ -146,7 +146,7 @@ Use a new world with cheats, survival mode, night. Monsters do not attack in cre
 8. During a hunt, `/time set day`: they walk north and disappear, and the Gallows collapses and crumbles.
 9. In a cave deeper than 10 blocks, `event hunt_tenant`: it comes out of the dark, not through the wall. Try `player_event <friend> hunt_bent` too.
 10. In a dark cave with a few torches behind you: `event pickaxe` (stand still: it stops), `torches_out`, `cave_eyes`. On the surface `event footsteps`: one spot, louder and louder, then the ending.
-11. With a friend more than 48 blocks away, `event friend` several times: you hear it, and so does whoever stands next to you. Then `event false_friend`: from more than 12 blocks away it works like a player (tree, hole, wall, walking) and answers when you sneak. Go up to it, the head turns around, and it runs at you. Alone it looks like you.
+11. With a friend more than 48 blocks away, `event friend` several times: you hear it, and so does whoever stands next to you. Then `event false_friend`: it fells trees or mines ore, collects the drops and answers when you sneak. Then it runs over, bows, turns its back, and changes. Behind a closed door it gives up and goes back to work. Going up to it while it works makes it change, too. Alone it looks like you.
 12. With Simple Voice Chat and a friend more than 48 blocks away: the friend talks outside of groups, waits 5 seconds, then `event friend_voice`. `voice off` deletes everything.
 13. `event silence` in the rain. In a cave `event wall_scratch`: walk along a wall, and it keeps up.
 14. Join a dedicated server with two players: no crash on start, players together hear the same sounds, a player far away does not.
