@@ -4,6 +4,7 @@ import dev.danya.behindtheglass.entity.BentEntity;
 import dev.danya.behindtheglass.entity.GallowsEntity;
 import dev.danya.behindtheglass.entity.KnockerEntity;
 import dev.danya.behindtheglass.entity.MaulerEntity;
+import dev.danya.behindtheglass.entity.MimicEntity;
 import dev.danya.behindtheglass.entity.RipperEntity;
 import dev.danya.behindtheglass.entity.SnatcherEntity;
 import dev.danya.behindtheglass.entity.TenantEntity;
@@ -52,6 +53,9 @@ public final class ModRegistry {
     public static final DeferredHolder<EntityType<?>, EntityType<SnatcherEntity>> SNATCHER = ENTITIES.register("snatcher",
             () -> EntityType.Builder.of(SnatcherEntity::new, MobCategory.MONSTER).sized(0.6F, 1.95F).eyeHeight(1.6F)
                     .clientTrackingRange(10).updateInterval(1).build("snatcher"));
+    public static final DeferredHolder<EntityType<?>, EntityType<MimicEntity>> MIMIC = ENTITIES.register("mimic",
+            () -> EntityType.Builder.<MimicEntity>of(MimicEntity::new, MobCategory.MONSTER).sized(0.6F, 1.95F).eyeHeight(1.62F)
+                    .clientTrackingRange(10).updateInterval(1).build("mimic"));
     /** The size is only a marker on the ground. The boxes that can be hit are parts of the entity. */
     public static final DeferredHolder<EntityType<?>, EntityType<GallowsEntity>> GALLOWS = ENTITIES.register("gallows",
             () -> EntityType.Builder.<GallowsEntity>of(GallowsEntity::new, MobCategory.MONSTER).sized(1.0F, 2.0F).eyeHeight(33.0F).fireImmune()
@@ -64,6 +68,8 @@ public final class ModRegistry {
     public static final DeferredHolder<SoundEvent, SoundEvent> DOOR_SLAM = sound("door_slam");
     public static final DeferredHolder<SoundEvent, SoundEvent> ROOF_STEPS = sound("roof_steps");
     public static final DeferredHolder<SoundEvent, SoundEvent> SCRATCH = sound("scratch");
+    public static final DeferredHolder<SoundEvent, SoundEvent> WALL_SCRATCH = sound("wall_scratch");
+    public static final DeferredHolder<SoundEvent, SoundEvent> TRANSFORM = sound("transform");
     public static final DeferredHolder<SoundEvent, SoundEvent> FOOTSTEP = sound("footstep");
     public static final DeferredHolder<SoundEvent, SoundEvent> STEPS_END = sound("steps_end");
     public static final DeferredHolder<SoundEvent, SoundEvent> TENANT_STEP = sound("tenant_step");
@@ -161,6 +167,7 @@ public final class ModRegistry {
 
     private static void attributes(EntityAttributeCreationEvent event) {
         event.put(TENANT.get(), TenantEntity.createAttributes().build());
+        event.put(MIMIC.get(), TenantEntity.createAttributes().build());
         event.put(BENT.get(), BentEntity.createAttributes().build());
         event.put(KNOCKER.get(), KnockerEntity.createAttributes().build());
         event.put(RIPPER.get(), RipperEntity.createAttributes().build());

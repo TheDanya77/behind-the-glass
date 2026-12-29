@@ -83,7 +83,7 @@ public final class HauntCommands {
             return 0;
         }
         source.sendSuccess(() -> Component.translatable("commands.behindtheglass.event.ok", player.getScoreboardName()), false);
-        if (type.isHunt()) {
+        if (type.isDangerous()) {
             // It did appear, but these two make it look as if nothing happened.
             if (player.isCreative() || player.isSpectator()) source.sendSuccess(() -> Component.translatable("commands.behindtheglass.event.note.mode", player.getScoreboardName()), false);
             if (player.level().isDay()) source.sendSuccess(() -> Component.translatable("commands.behindtheglass.event.note.day"), false);

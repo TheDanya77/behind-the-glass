@@ -20,7 +20,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.Util;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 
 /** The only class that touches Simple Voice Chat. That mod finds and loads it; without it, nobody ever does. */
@@ -54,8 +54,8 @@ public class VoicePlugin implements VoicechatPlugin {
     private static final class Recording {
         private List<byte[]> frames = new ArrayList<>();
         private long last;
-        /** Long enough. Waits until the player stops talking. */
-        private boolean full;
+        /** The player has not stopped since the last phrase, so this one begins in the middle. */
+        private boolean goesOn;
     }
 
     private void onMicrophone(MicrophonePacketEvent event) {
@@ -76,19 +76,19 @@ public class VoicePlugin implements VoicechatPlugin {
             if (data.length == 0) return;
             VoiceMemory.spoke(id);
             recording.last = now;
-            if (recording.full) return;
             recording.frames.add(data.clone());
             if (recording.frames.size() < VoiceMemory.MAX_FRAMES) return;
             this.finish(event.getVoicechat(), id, recording, true);
-            recording.full = true;
+            recording.goesOn = true;
         }
     }
 
     private void finish(VoicechatServerApi api, UUID speaker, Recording recording, boolean cut) {
         List<byte[]> frames = recording.frames;
         recording.frames = new ArrayList<>();
-        recording.full = false;
-        if (frames.isEmpty() || !VoiceMemory.wantsMore(speaker)) return;
+        boolean whole = !recording.goesOn;
+        recording.goesOn = false;
+        if (frames.isEmpty()) return;
         long time = System.currentTimeMillis();
         // Not on the thread that has to pass on what everybody says.
         Util.backgroundExecutor().execute(() -> {
@@ -96,7 +96,7 @@ public class VoicePlugin implements VoicechatPlugin {
             double[] levels = new double[frames.size()];
             for (int i = 0; i < levels.length; i++) levels[i] = loudness(audio, i * FRAME_SAMPLES);
             int[] phrase = VoiceMemory.phrase(levels, cut);
-            if (phrase != null) VoiceMemory.add(new VoiceMemory.Clip(speaker, frames, phrase[0], phrase[1], time));
+            if (phrase != null) VoiceMemory.add(new VoiceMemory.Clip(speaker, frames, phrase[0], phrase[1], time), whole);
         });
     }
 
@@ -145,11 +145,10 @@ public class VoicePlugin implements VoicechatPlugin {
         }
 
         @Override
-        public void play(ServerPlayer listener, Vec3 pos, VoiceMemory.Clip clip) {
-            LocationalAudioChannel channel = this.api.createLocationalAudioChannel(UUID.randomUUID(), this.api.fromServerLevel(listener.serverLevel()), this.api.createPosition(pos.x, pos.y, pos.z));
+        public void play(ServerLevel level, Set<UUID> listeners, Vec3 pos, VoiceMemory.Clip clip) {
+            LocationalAudioChannel channel = this.api.createLocationalAudioChannel(UUID.randomUUID(), this.api.fromServerLevel(level), this.api.createPosition(pos.x, pos.y, pos.z));
             if (channel == null) return;
-            UUID only = listener.getUUID();
-            channel.setFilter(player -> player.getUuid().equals(only));
+            channel.setFilter(player -> listeners.contains(player.getUuid()));
             this.silenced.remove(clip.speaker());
             Util.backgroundExecutor().execute(() -> {
                 short[] all = decode(this.api, clip.frames());

@@ -18,6 +18,7 @@ import dev.danya.behindtheglass.client.model.TenantGeometry;
 import dev.danya.behindtheglass.client.model.TenantModel;
 import dev.danya.behindtheglass.client.render.GallowsRenderer;
 import dev.danya.behindtheglass.client.render.HauntRenderer;
+import dev.danya.behindtheglass.client.render.MimicRenderer;
 import dev.danya.behindtheglass.client.render.SnatcherRenderer;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.neoforged.api.distmarker.Dist;
@@ -43,6 +44,7 @@ public class BehindTheGlassClient {
         modBus.addListener(BehindTheGlassClient::layers);
         modBus.addListener(BehindTheGlassClient::renderers);
         ScareClient.register(NeoForge.EVENT_BUS);
+        SilenceClient.register(NeoForge.EVENT_BUS);
         container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
     }
 
@@ -58,6 +60,7 @@ public class BehindTheGlassClient {
 
     private static void renderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(ModRegistry.TENANT.get(), context -> new HauntRenderer<>(context, new TenantModel(context.bakeLayer(TENANT)), "tenant", 0.4F));
+        event.registerEntityRenderer(ModRegistry.MIMIC.get(), context -> new MimicRenderer(context, new TenantModel(context.bakeLayer(TENANT))));
         event.registerEntityRenderer(ModRegistry.BENT.get(), context -> new HauntRenderer<>(context, new BentModel(context.bakeLayer(BENT)), "bent", 0.8F));
         event.registerEntityRenderer(ModRegistry.KNOCKER.get(), context -> new HauntRenderer<>(context, new KnockerModel(context.bakeLayer(KNOCKER)), "knocker", 0.9F));
         event.registerEntityRenderer(ModRegistry.RIPPER.get(), context -> new HauntRenderer<>(context, new RipperModel(context.bakeLayer(RIPPER)), "ripper", 0.8F));

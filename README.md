@@ -28,6 +28,7 @@ To test without installing: `./gradlew runClient`.
 | **The Ripper** | Next to a tree, like all of them. | Goes straight at you: digs through any block except bedrock, climbs walls, drops from the ceiling. | Walls only slow it down, obsidian the most. Do not hide, run: you sprint a little faster. |
 | **The Mauler** | Next to a tree, over three blocks tall, with glowing red eyes. | Comes running on all fours and stands up on two legs 30 blocks away. More than twice as fast as you. Jumps up to 34 blocks. Digs holes three blocks wide, climbs walls and ceilings. | You cannot outrun it. It crouches before a jump: step aside. It turns around at once, so do not stop moving. |
 | **The Snatcher** | Next to a tree, on six long legs, wings folded on its back. | Fights on foot first. After some hits, when it is badly hurt, or when it cannot reach you, it opens its wings, grabs you, carries you 20 blocks up and drops you. | It opens its wings and shrieks before it flies: step aside or get under a roof. Caught: tap the sneak key again and again to slip out, the earlier the lower you fall. 10 damage frees you too, and then you float down. Almost dead, it flies away for good. |
+| **The False Friend** | Looks exactly like one of your friends: skin, name, armour. Chops a tree with its back to you, and may speak with your friend's voice. | When somebody comes closer than 7 blocks or hits it, its head turns around, the body tears open, and something like the Tenant comes out, running. | Ask in the chat where your friend is. Do not go near anybody who does not turn around. |
 | **The Gallows** | 50 blocks tall. Stands far away, higher than the trees. | Walks over trees and houses and crushes them. When it is close, a tentacle comes down, lifts you to its mouth and eats you. Eaten means dead, unless you hold a totem. | Sprinting keeps you just ahead. When the tentacle shoots down, jump aside. Caught: tap the sneak key again and again to slip out, or hit the tentacle, best together with a friend. Under more than 6 blocks of earth or stone it cannot reach you. |
 
 **Morning:** when it gets light, they stop hunting, walk away to the north and disappear. The Gallows is too big to hide: it screams, breaks down and crumbles to dust, and drops whoever it is holding. Killing it (300 health) looks the same. Its tentacles can be hit too, also with arrows.
@@ -70,26 +71,30 @@ The phase goes up every 2 nights (`nightsPerPhase` in the config).
 
 1. **Signs:** steps on the roof, taps on glass, a figure far away, somebody next to a tree, heavy steps on one spot that get louder and louder until they suddenly end.
 2. **Watching:** something at the windows, up to four of them between the trees, breathing behind you, knocks with nobody there.
-3. **Knocking:** the Knocker comes, you may wake up at night, rare attacks.
+3. **Knocking:** the Knocker comes, you may wake up at night, rare attacks. A friend between the trees may not be your friend.
 4. **Attacks:** they come inside, and the Mauler hunts. Rarely, the Gallows comes. After an attack it gets quieter for a while.
 
-**Was that you?** In multiplayer you sometimes hear a friend walk, dig, eat or open a chest nearby, while they are really far away. Only you hear it. In caves it is only digging.
+**Was that you?** In multiplayer you sometimes hear a friend walk, dig, eat or open a chest nearby, while they are really far away. You and everybody next to you hear it. In caves it is only digging.
 
 **Real voices.** With [Simple Voice Chat](https://modrinth.com/plugin/simple-voice-chat) on the server and on your computers, the monsters also use what your friends really said. You hear a friend's voice nearby, or outside the door after a knock, while the friend is far away. Not in caves, and every phrase is used only once. The mod works without the voice chat too.
 
+**Last words.** If a monster kills somebody who was talking in the voice chat, it keeps the last thing they said. At least a minute later, at night, whoever comes near that place hears it from there, once.
+
+**Silence.** Sometimes every sound fades away for 10 seconds, and you hear only yourself. Something may come after that, or nothing. Your sound settings are not changed, and the voice chat goes on.
+
 What happens to your voice:
 
-- The server remembers up to 8 phrases per player, each at most 5 seconds long. They stay in its memory, are never saved to disk, and are deleted when you leave or the server stops.
+- The server remembers up to 8 phrases per player, and the last thing they said, each at most 5 seconds long. They stay in its memory, are never saved to disk, and are deleted when you leave or the server stops.
 - As soon as two players are online, everybody in the voice chat gets a message about it. Nothing is recorded before that.
-- Voice chat groups and whispering are never recorded. Anything else you say in the voice chat may be played to any other player.
+- Voice chat groups and whispering are never recorded. Anything else you say in the voice chat may be played to other players, and your last words also to you.
 - `/behindtheglass voice off` deletes your phrases and stops it for you, also after a restart. `voice on` allows it again. No cheats needed.
 - The owner of the server can turn it off for everybody with `friendVoices = false`, or with `allow_recording=false` in the config of the voice chat.
 
-**In caves** it starts quietly: somebody mines in the dark and stops when you stop to listen, torches behind you go out, and eyes look at you out of a dark tunnel. The torches drop as items, and without light ordinary monsters can spawn there too.
+**In caves** it starts quietly: somebody mines in the dark and stops when you stop to listen, torches behind you go out, something scratches inside the wall and keeps up with you, and eyes look at you out of a dark tunnel. The torches drop as items, and without light ordinary monsters can spawn there too.
 
 **Caves are not safe.** From 10 blocks below the surface, the Tenant, the Bent, the Ripper and the Snatcher can come out of a dark part of the cave, 18 to 30 blocks away. This happens less often than on the surface, and only at night. Light and closed walls help, but the Ripper can also dig down from the surface to 45 blocks. The Mauler and the Gallows always start on the surface.
 
-Some sounds are sent to one player only. In multiplayer your friends may honestly hear nothing.
+Players within 24 blocks of each other hear the same sounds. Only the breathing next to your bed is for you alone.
 
 ## How they find your home
 
@@ -116,7 +121,10 @@ Stand inside your house, under a roof.
 | `/behindtheglass event footsteps` | The steps that get louder on one spot |
 | `/behindtheglass event friend` | Sounds of a friend. Needs another player at least 48 blocks away |
 | `/behindtheglass event friend_voice` | A phrase of a friend. The friend must be at least 48 blocks away, must have talked in the voice chat outside of groups, and then be quiet for 5 seconds. By itself, the mod only uses phrases older than 2 minutes |
-| `/behindtheglass event pickaxe` | Mining in the dark. Also `torches_out` and `cave_eyes`. All three need a cave at least 10 blocks deep |
+| `/behindtheglass event false_friend` | The False Friend. Needs another player at least 48 blocks away. If you are alone on the server, it looks like you |
+| `/behindtheglass event last_words` | Last words, without waiting. Somebody must have been killed by a monster within 18 blocks of you while talking in the voice chat |
+| `/behindtheglass event silence` | 10 seconds of silence |
+| `/behindtheglass event pickaxe` | Mining in the dark. Also `wall_scratch`, `torches_out` and `cave_eyes`. All of them need a cave at least 10 blocks deep |
 | `/behindtheglass event hunt_tenant` | Attack. Also `hunt_bent`, `hunt_knocker`, `hunt_ripper`, `hunt_mauler`, `hunt_snatcher`, `hunt_gallows` |
 | `/behindtheglass player_event <player> hunt_tenant` | The same as `event`, but for another player. Works with every event, also from the server console |
 | `/behindtheglass phase 4` | Fixes the phase. `phase auto` returns to normal |

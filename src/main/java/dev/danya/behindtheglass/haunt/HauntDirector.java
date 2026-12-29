@@ -7,6 +7,7 @@ import dev.danya.behindtheglass.entity.BentEntity;
 import dev.danya.behindtheglass.entity.GallowsEntity;
 import dev.danya.behindtheglass.entity.HauntEntity;
 import dev.danya.behindtheglass.entity.KnockerEntity;
+import dev.danya.behindtheglass.entity.MimicEntity;
 import dev.danya.behindtheglass.entity.TenantEntity;
 import dev.danya.behindtheglass.home.DoorSpot;
 import dev.danya.behindtheglass.home.HomeCandidate;
@@ -59,6 +60,8 @@ public final class HauntDirector {
 
     private static final List<Task> TASKS = new ArrayList<>();
     private static long ticks;
+    /** Players who are this close to each other hear the same things. */
+    static final double GROUP_RADIUS = 24;
     private static final int TREE_SAMPLES = 700;
     private static final double TREE_MIN = 14;
     private static final double TREE_MAX = 32;
@@ -107,7 +110,7 @@ public final class HauntDirector {
         for (ServerPlayer player : List.copyOf(event.getServer().getPlayerList().getPlayers())) tick(player);
     }
 
-    static void later(int delay, Runnable action) {
+    public static void later(int delay, Runnable action) {
         TASKS.add(new Task(ticks + delay, action));
     }
 
@@ -167,6 +170,7 @@ public final class HauntDirector {
             }
         }
 
+        if (ticks % 40 == 0) VoiceMemory.speakLastWords(player, false);
         if (now < haunt.nextEvent) return;
         haunt.nextEvent = now + delay(player.getRandom(), phase);
         if (monstersNear(player)) return;
@@ -175,6 +179,11 @@ public final class HauntDirector {
             if (event != null && event.isHunt() && inCave(player, haunt) && player.getRandom().nextFloat() >= CAVE_HUNT_CHANCE) return;
             if (event != null && run(player, event)) {
                 haunt.lastEvent = event;
+                // The others were part of it. Otherwise a group would hear something all the time.
+                for (ServerPlayer other : group(player)) {
+                    PlayerHaunt theirs = haunt(other);
+                    if (other != player && theirs.nextEvent >= 0) theirs.nextEvent = Math.max(theirs.nextEvent, now + delay(player.getRandom(), phase) / 2);
+                }
                 return;
             }
         }
@@ -251,6 +260,7 @@ public final class HauntDirector {
             }
         } else if (inCave(player, haunt)) {
             weights.put(HauntEvent.PICKAXE, 9);
+            weights.put(HauntEvent.WALL_SCRATCH, 9);
             weights.put(HauntEvent.FOOTSTEPS, 6);
             if (phase >= 2) {
                 weights.put(HauntEvent.TORCHES_OUT, 8);
@@ -265,7 +275,10 @@ public final class HauntDirector {
             if (phase >= 2) weights.put(HauntEvent.BREATH, 4);
             if (phase >= 2) weights.put(HauntEvent.WATCH_GALLOWS, 3);
             if (phase >= 2 && home) weights.put(HauntEvent.WATCH_FROM_INSIDE, 12);
+            // Alone you meet yourself. That should stay something special.
+            if (phase >= 3) weights.put(HauntEvent.FALSE_FRIEND, Stalking.isAlone(player) ? 2 : Stalking.hasDistantFriend(player) ? 7 : 0);
         }
+        weights.put(HauntEvent.SILENCE, 5);
         if (Stalking.hasDistantFriend(player)) {
             // In a cave a voice gives itself away, digging does not.
             boolean voice = !inCave(player, haunt) && !Stalking.voices(player, true).isEmpty();
@@ -333,6 +346,10 @@ public final class HauntDirector {
             case KNOCK -> knock(attempt, player, haunt, layout, false);
             case FRIEND -> Stalking.friend(attempt, player);
             case FRIEND_VOICE -> Stalking.friendVoice(attempt, player);
+            case LAST_WORDS -> Stalking.lastWords(attempt, player);
+            case FALSE_FRIEND -> falseFriend(attempt, player, layout);
+            case SILENCE -> Stalking.silence(player, haunt.phase());
+            case WALL_SCRATCH -> Stalking.wallScratch(attempt, player);
             case PICKAXE -> Stalking.pickaxe(attempt, player);
             case TORCHES_OUT -> Stalking.torchesOut(attempt, player, layout);
             case CAVE_EYES -> caveEyes(attempt, player, layout);
@@ -351,7 +368,26 @@ public final class HauntDirector {
         return done;
     }
 
-    // ------------------------------------------------------------------ sounds only one player hears
+    // ------------------------------------------------------------------ sounds without anything that makes them
+
+    /** Everybody who is together with this player, and the player. They all hear the same, so nobody can say that it was imagined. */
+    static List<ServerPlayer> group(ServerPlayer player) {
+        List<ServerPlayer> group = new ArrayList<>(List.of(player));
+        for (ServerPlayer other : player.serverLevel().players()) {
+            if (other != player && other.isAlive() && !other.isSpectator() && other.distanceTo(player) < GROUP_RADIUS) group.add(other);
+        }
+        return group;
+    }
+
+    static void playTo(ServerPlayer player, SoundEvent sound, Vec3 pos, float volume, float pitch) {
+        playTo(player, sound, SoundSource.HOSTILE, pos, volume, pitch);
+    }
+
+    static void playTo(ServerPlayer player, SoundEvent sound, SoundSource source, Vec3 pos, float volume, float pitch) {
+        for (ServerPlayer listener : group(player)) whisperTo(listener, sound, source, pos, volume, pitch);
+    }
+
+    /** Only for one of them. */
 
     public static void whisperTo(ServerPlayer player, SoundEvent sound, Vec3 pos, float volume, float pitch) {
         whisperTo(player, sound, SoundSource.HOSTILE, pos, volume, pitch);
@@ -379,9 +415,9 @@ public final class HauntDirector {
         int steps = 6 + random.nextInt(5);
         for (int i = 0; i < steps; i++) {
             Vec3 pos = from.lerp(to, (double) i / (steps - 1));
-            later(i * 14 + random.nextInt(4), () -> whisperTo(player, ModRegistry.ROOF_STEPS.get(), pos, 1.8F, 0.9F + random.nextFloat() * 0.15F));
+            later(i * 14 + random.nextInt(4), () -> playTo(player, ModRegistry.ROOF_STEPS.get(), pos, 1.8F, 0.9F + random.nextFloat() * 0.15F));
         }
-        if (random.nextInt(3) == 0) later(steps * 14 + 60, () -> whisperTo(player, ModRegistry.SCRATCH.get(), to, 1.0F, 1.0F));
+        if (random.nextInt(3) == 0) later(steps * 14 + 60, () -> playTo(player, ModRegistry.SCRATCH.get(), to, 1.0F, 1.0F));
         return true;
     }
 
@@ -390,7 +426,7 @@ public final class HauntDirector {
         WindowSpot window = layout.windows().stream().filter(WindowSpot::glass)
                 .min(Comparator.comparingDouble(w -> w.center().distSqr(player.blockPosition()))).orElse(null);
         if (window == null) return attempt.fail("no_glass");
-        whisperTo(player, ModRegistry.TAP_GLASS.get(), Vec3.atCenterOf(window.center()), 1.5F, 1.0F);
+        playTo(player, ModRegistry.TAP_GLASS.get(), Vec3.atCenterOf(window.center()), 1.5F, 1.0F);
         return true;
     }
 
@@ -401,7 +437,7 @@ public final class HauntDirector {
 
     private static boolean breath(ServerPlayer player) {
         SoundEvent sound = player.getRandom().nextInt(3) == 0 ? ModRegistry.WHISPER.get() : ModRegistry.BREATH.get();
-        whisperTo(player, sound, behind(player, 0.8).add(0, 1.6, 0), 0.8F, 1.0F);
+        playTo(player, sound, behind(player, 0.8).add(0, 1.6, 0), 0.8F, 1.0F);
         return true;
     }
 
@@ -421,20 +457,69 @@ public final class HauntDirector {
     }
 
     private static boolean figure(EventAttempt attempt, ServerPlayer player) {
+        Vec3 pos = openSpot(attempt, player, 26, 42);
+        if (pos == null) return attempt.fail("no_open");
+        return spawn(player, ModRegistry.TENANT.get(), pos, player.position(), Action.STAND) != null;
+    }
+
+    /** On the surface, in view as soon as somebody turns that way. */
+    @Nullable
+    private static Vec3 openSpot(EventAttempt attempt, ServerPlayer player, double min, double max) {
         ServerLevel level = player.serverLevel();
         RandomSource random = player.getRandom();
         for (int i = 0; i < 24; i++) {
             double angle = random.nextDouble() * Math.PI * 2;
-            double distance = 26 + random.nextDouble() * 16;
+            double distance = min + random.nextDouble() * (max - min);
             BlockPos column = BlockPos.containing(player.getX() + Math.cos(angle) * distance, player.getY(), player.getZ() + Math.sin(angle) * distance);
             if (!level.isLoaded(column)) continue;
             BlockPos ground = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column);
             Vec3 pos = Vec3.atBottomCenterOf(ground);
             if (Math.abs(ground.getY() - player.getY()) > 14 || !level.getFluidState(ground.below()).isEmpty()) continue;
-            if (attempt.observed(pos) || !Sight.clear(level, player.getEyePosition(), pos.add(0, 2, 0))) continue;
-            return spawn(player, ModRegistry.TENANT.get(), pos, player.position(), Action.STAND) != null;
+            if (!attempt.observed(pos) && Sight.clear(level, player.getEyePosition(), pos.add(0, 2, 0))) return pos;
         }
-        return attempt.fail("no_open");
+        return null;
+    }
+
+    /** A copy of somebody who is far away, busy with a tree. Alone in the world, it is a copy of the player. */
+    private static boolean falseFriend(EventAttempt attempt, ServerPlayer player, @Nullable HomeLayout layout) {
+        ServerLevel level = player.serverLevel();
+        List<ServerPlayer> friends = Stalking.distantFriends(player);
+        if (friends.isEmpty() && !Stalking.isAlone(player)) return attempt.fail("no_friend", (int) Stalking.FRIEND_AWAY);
+        if (level.dimensionType().hasCeiling()) return attempt.fail("ceiling");
+        if (CaveSpots.isDeep(level, player.blockPosition())) return attempt.fail("too_deep");
+        ServerPlayer friend = friends.isEmpty() ? player : friends.get(player.getRandom().nextInt(friends.size()));
+        Vec3 pos = null;
+        BlockPos trunk = null;
+        for (Vec3 spot : treeSpots(attempt, player, layout)) {
+            if (!Sight.clear(level, player.getEyePosition(), spot.add(0, 1.6, 0))) continue;
+            BlockPos ground = BlockPos.containing(spot);
+            // Low leaves would hide its face while it changes. Such a tree is only the second choice.
+            boolean free = level.getBlockState(ground.above(2)).isAir() && level.getBlockState(ground.above(3)).isAir();
+            if (!free && pos != null) continue;
+            Vec3 away = spot.subtract(player.position()).multiply(1, 0, 1).normalize();
+            boolean found = false;
+            for (Direction side : Direction.Plane.HORIZONTAL) {
+                // The tree has to be in front of it when its back is turned to the player.
+                if (!isTrunk(level, ground.relative(side)) || away.dot(Vec3.atLowerCornerOf(side.getNormal())) < 0.35) continue;
+                pos = spot;
+                trunk = ground.relative(side).above();
+                found = true;
+            }
+            if (found && free) break;
+        }
+        if (pos == null) pos = openSpot(attempt, player, 18, 32);
+        if (pos == null) return attempt.fail("no_open");
+        Vec3 ahead = trunk == null ? pos.scale(2).subtract(player.position()) : Vec3.atCenterOf(trunk);
+        MimicEntity mimic = spawn(player, ModRegistry.MIMIC.get(), pos, ahead, Action.STAND);
+        if (mimic == null) return attempt.fail("spawn");
+        mimic.disguise(friend, trunk != null && level.getBlockState(trunk).is(BlockTags.LOGS) ? trunk : null);
+        return true;
+    }
+
+    /** With the voice of a friend, for everybody around the player. False if there is nothing to say. */
+    public static boolean speakAs(@Nullable UUID friend, ServerPlayer player, Vec3 pos) {
+        ServerPlayer speaker = friend == null ? null : player.server.getPlayerList().getPlayer(friend);
+        return speaker != null && speaker != player && VoiceMemory.hasAny(speaker) && VoiceMemory.speak(speaker, group(player), pos, player.getRandom());
     }
 
     /** One or several of them, each next to its own tree. They leave one by one when you look at them. */
@@ -464,7 +549,7 @@ public final class HauntDirector {
         }
         Vec3 first = chosen.getFirst();
         // They are behind you. Something has to make you turn around.
-        later(50, () -> whisperTo(player, ModRegistry.WHISPER.get(), first.add(0, 1.5, 0), 2.0F, 0.8F));
+        later(50, () -> playTo(player, ModRegistry.WHISPER.get(), first.add(0, 1.5, 0), 2.0F, 0.8F));
         return true;
     }
 
@@ -619,7 +704,7 @@ public final class HauntDirector {
             if (!Sight.clear(level, player.getEyePosition(), pos.add(0, type.getHeight() * 0.8, 0)) || attempt.observed(pos)) continue;
             if (spawn(player, type, pos, player.position(), Action.STAND) == null) return attempt.fail("spawn");
             // Something has to make the player turn around.
-            later(50, () -> whisperTo(player, ModRegistry.BONE_CRACK.get(), pos.add(0, 1, 0), 2.0F, 0.7F));
+            later(50, () -> playTo(player, ModRegistry.BONE_CRACK.get(), pos.add(0, 1, 0), 2.0F, 0.7F));
             return true;
         }
         return attempt.fail("no_dark_view", EYES_MIN, EYES_MAX);
@@ -671,7 +756,7 @@ public final class HauntDirector {
     private static boolean startHunt(EventAttempt attempt, ServerPlayer player, EntityType<? extends HauntEntity> type, Vec3 pos) {
         if (spawn(player, type, pos, player.position(), Action.HUNT) == null) return attempt.fail("spawn");
         boolean howls = type == ModRegistry.MAULER.get();
-        whisperTo(player, arrivalSound(type), pos.add(0, 1, 0), howls ? 8.0F : 2.0F, howls ? 1.0F : 0.7F);
+        playTo(player, arrivalSound(type), pos.add(0, 1, 0), howls ? 8.0F : 2.0F, howls ? 1.0F : 0.7F);
         return true;
     }
 
@@ -693,7 +778,7 @@ public final class HauntDirector {
             for (int height = 0; height <= 48 && !observed; height += 12) observed = attempt.observed(pos.add(0, height, 0));
             if (observed) continue;
             if (spawn(player, ModRegistry.GALLOWS.get(), pos, player.position(), action) == null) return false;
-            if (action == Action.HUNT) whisperTo(player, ModRegistry.GALLOWS_CALL.get(), pos.add(0, 33, 0), 9, 0.8F);
+            if (action == Action.HUNT) playTo(player, ModRegistry.GALLOWS_CALL.get(), pos.add(0, 33, 0), 9, 0.8F);
             return true;
         }
         return attempt.fail(CaveSpots.isDeep(level, player.blockPosition()) ? "too_deep" : "no_ground", (int) from, (int) from + 14);

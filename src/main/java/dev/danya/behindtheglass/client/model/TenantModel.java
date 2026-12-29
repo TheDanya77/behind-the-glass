@@ -57,6 +57,7 @@ public class TenantModel extends HauntModel<TenantEntity> {
         float hunt = blend(entity, partial, Action.HUNT, Action.SQUEEZE, Action.FROZEN);
         float squeeze = blend(entity, partial, Action.SQUEEZE);
         float scare = blend(entity, partial, Action.SCARE);
+        float burst = blend(entity, partial, Action.TRANSFORM);
         float hunch = Math.max(entity.hunch(partial) * (1 - glass), squeeze) * (1 - scare);
         float attack = Math.max(0, entity.attackAnim - partial) / 10;
         float alive = 1 - frozen * 0.92F;
@@ -86,7 +87,7 @@ public class TenantModel extends HauntModel<TenantEntity> {
         float curious = Mth.sin(age * 0.021F) * 0.32F * glass + twitch(age, 5) * 0.5F * (hunt * alive + scare) + scare * Mth.sin(age * 2.9F) * 0.09F;
         this.head.yRot += curious;
 
-        this.jaw.xRot += (hunt * 14 + scare * 44 + attack * 30 + squeeze * 12 + breath * 2) * DEG + scare * Mth.sin(age * 3.7F) * 0.06F;
+        this.jaw.xRot += (hunt * 14 + burst * 34 + scare * 44 + attack * 30 + squeeze * 12 + breath * 2) * DEG + scare * Mth.sin(age * 3.7F) * 0.06F;
 
         for (int side = 0; side < 2; side++) {
             float k = side == 0 ? 1 : -1;

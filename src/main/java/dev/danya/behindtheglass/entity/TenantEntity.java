@@ -112,6 +112,11 @@ public class TenantEntity extends HauntEntity {
         return this.bedside ? 50 : 1200;
     }
 
+    /** Runs without stopping, also while somebody looks. */
+    protected void enrage(int ticks) {
+        this.rage = ticks;
+    }
+
     @Override
     protected void tickHunt() {
         if (this.rage > 0) {

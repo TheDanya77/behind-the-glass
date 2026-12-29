@@ -1,7 +1,9 @@
 package dev.danya.behindtheglass.voice;
 
 import dev.danya.behindtheglass.HauntConfig;
+import dev.danya.behindtheglass.entity.HauntEntity;
 import dev.danya.behindtheglass.haunt.HauntData;
+import dev.danya.behindtheglass.haunt.HauntDirector;
 import dev.danya.behindtheglass.haunt.PlayerHaunt;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -10,13 +12,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import org.jetbrains.annotations.Nullable;
@@ -45,6 +52,14 @@ public final class VoiceMemory {
     private static final long FORGOTTEN_AFTER = 120_000;
     /** Nobody can speak in two places at once. */
     private static final long TALKING = 5_000;
+    /** Older words have nothing to do with the death. */
+    private static final long LAST_WORDS_AGE = 30_000;
+    /** The scream may still go on when the player is dead already. */
+    private static final int LAST_WORDS_DELAY = 60;
+    private static final long LAST_WORDS_REST = 60_000;
+    /** Somebody has to come this close to the place. */
+    private static final double LAST_WORDS_NEAR = 18;
+    private static final double LAST_WORDS_HEARD = 40;
 
     /** The voice chat mod, if it is installed. */
     interface Link {
@@ -53,10 +68,13 @@ public final class VoiceMemory {
 
         boolean isConnected(UUID player);
 
-        void play(ServerPlayer listener, Vec3 pos, Clip clip);
+        void play(ServerLevel level, Set<UUID> listeners, Vec3 pos, Clip clip);
 
         void stop(UUID speaker);
     }
+
+    /** What a victim said last, and where. */
+    private record LastWords(Clip clip, ResourceKey<Level> dimension, Vec3 pos) {}
 
     /** Everything as it came from the client, still compressed. Only the frames from start to end are played. */
     record Clip(UUID speaker, List<byte[]> frames, int start, int end, long time) {}
@@ -65,10 +83,18 @@ public final class VoiceMemory {
     private static final Set<UUID> ALLOWED = new HashSet<>();
     private static final Map<UUID, List<Clip>> CLIPS = new HashMap<>();
     private static final Map<UUID, Long> LAST_SPOKE = new HashMap<>();
+    /** The newest phrase of everybody, also when it is too soon for the collection. */
+    private static final Map<UUID, Clip> NEWEST = new HashMap<>();
+    private static final Map<UUID, LastWords> LAST_WORDS = new HashMap<>();
 
     public static void register(IEventBus bus) {
         bus.addListener((PlayerEvent.PlayerLoggedOutEvent event) -> forget(event.getEntity().getUUID()));
         bus.addListener((ServerStoppedEvent event) -> clear());
+        bus.addListener((LivingDeathEvent event) -> {
+            if (!(event.getEntity() instanceof ServerPlayer player)) return;
+            // The second one is for somebody who was dropped from the sky.
+            if (event.getSource().getEntity() instanceof HauntEntity || player.getKillCredit() instanceof HauntEntity) died(player);
+        });
     }
 
     static void setLink(@Nullable Link newLink) {
@@ -79,6 +105,8 @@ public final class VoiceMemory {
         ALLOWED.clear();
         CLIPS.clear();
         LAST_SPOKE.clear();
+        NEWEST.clear();
+        LAST_WORDS.clear();
     }
 
     // ------------------------------------------------------------------ permission
@@ -110,6 +138,8 @@ public final class VoiceMemory {
             ALLOWED.remove(player);
             CLIPS.remove(player);
             LAST_SPOKE.remove(player);
+            NEWEST.remove(player);
+            LAST_WORDS.remove(player);
         }
         Link current = link;
         if (current != null) current.stop(player);
@@ -125,15 +155,13 @@ public final class VoiceMemory {
         LAST_SPOKE.put(player, System.currentTimeMillis());
     }
 
-    static synchronized boolean wantsMore(UUID player) {
-        List<Clip> clips = CLIPS.get(player);
-        return clips == null || clips.isEmpty() || System.currentTimeMillis() - clips.getLast().time() >= CLIP_SPACING;
-    }
-
-    static synchronized void add(Clip clip) {
+    /** @param whole false if it begins in the middle of a sentence. That is good enough only for last words. */
+    static synchronized void add(Clip clip, boolean whole) {
         // The player may have said no while the clip was being checked.
         if (!mayRecord(clip.speaker())) return;
+        NEWEST.put(clip.speaker(), clip);
         List<Clip> clips = CLIPS.computeIfAbsent(clip.speaker(), key -> new ArrayList<>());
+        if (!whole || !clips.isEmpty() && clip.time() - clips.getLast().time() < CLIP_SPACING) return;
         if (clips.size() >= MAX_CLIPS) clips.removeFirst();
         clips.add(clip);
     }
@@ -202,12 +230,53 @@ public final class VoiceMemory {
         return CLIPS.getOrDefault(speaker.getUUID(), List.of()).size();
     }
 
-    /** Only the listener hears it. Every phrase is used once, because the second time everybody would know. */
-    public static boolean speak(ServerPlayer speaker, ServerPlayer listener, Vec3 pos, RandomSource random) {
+    /** Remembers what somebody said who was just killed by a monster. */
+    public static void died(ServerPlayer player) {
+        UUID id = player.getUUID();
+        if (!mayRecord(id)) return;
+        ResourceKey<Level> dimension = player.level().dimension();
+        Vec3 pos = player.getEyePosition();
+        long time = System.currentTimeMillis();
+        HauntDirector.later(LAST_WORDS_DELAY, () -> {
+            synchronized (VoiceMemory.class) {
+                Clip clip = NEWEST.get(id);
+                if (clip == null || time - clip.time() > LAST_WORDS_AGE) return;
+                CLIPS.getOrDefault(id, new ArrayList<>()).remove(clip);
+                LAST_WORDS.put(id, new LastWords(clip, dimension, pos));
+            }
+        });
+    }
+
+    /** Plays them if the player is near such a place. With now, also right after the death. */
+    public static boolean speakLastWords(ServerPlayer player, boolean now) {
         Link current = link;
+        if (current == null || !isEnabled() || !isConnected(player)) return false;
+        LastWords words = takeLastWords(player, now);
+        if (words == null) return false;
+        Set<UUID> listeners = player.serverLevel().players().stream().filter(other -> other.position().distanceTo(words.pos()) < LAST_WORDS_HEARD).map(ServerPlayer::getUUID).collect(Collectors.toSet());
+        current.play(player.serverLevel(), listeners, words.pos(), words.clip());
+        return true;
+    }
+
+    @Nullable
+    private static synchronized LastWords takeLastWords(ServerPlayer player, boolean now) {
+        for (Map.Entry<UUID, LastWords> entry : LAST_WORDS.entrySet()) {
+            LastWords words = entry.getValue();
+            if (!words.dimension().equals(player.level().dimension()) || words.pos().distanceTo(player.position()) > LAST_WORDS_NEAR) continue;
+            if (!now && System.currentTimeMillis() - words.clip().time() < LAST_WORDS_REST) continue;
+            LAST_WORDS.remove(entry.getKey());
+            return words;
+        }
+        return null;
+    }
+
+    /** Only the listeners hear it. Every phrase is used once, because the second time everybody would know. */
+    public static boolean speak(ServerPlayer speaker, List<ServerPlayer> listeners, Vec3 pos, RandomSource random) {
+        Link current = link;
+        if (current == null || listeners.isEmpty() || !isEnabled()) return false;
         Clip clip = take(speaker.getUUID(), random);
-        if (current == null || clip == null || !isEnabled()) return false;
-        current.play(listener, pos, clip);
+        if (clip == null) return false;
+        current.play(listeners.getFirst().serverLevel(), listeners.stream().map(ServerPlayer::getUUID).collect(Collectors.toSet()), pos, clip);
         return true;
     }
 

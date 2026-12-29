@@ -1,4 +1,18 @@
 {
+  "wall_scratch": {
+    "subtitle": "subtitles.behindtheglass.wall_scratch",
+    "sounds": [
+      "behindtheglass:wall_scratch1",
+      "behindtheglass:wall_scratch2",
+      "behindtheglass:wall_scratch3"
+    ]
+  },
+  "transform": {
+    "subtitle": "subtitles.behindtheglass.transform",
+    "sounds": [
+      "behindtheglass:transform"
+    ]
+  },
   "tap_glass": {
     "subtitle": "subtitles.behindtheglass.tap_glass",
     "sounds": [

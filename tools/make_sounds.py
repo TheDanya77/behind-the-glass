@@ -253,3 +253,23 @@ x=np.zeros(int(2.1*SR)); add(x,(pull+.55*moan)*env(n,.02,.006),0,.85)
 t=T(1.1); add(x,np.sin(2*np.pi*np.cumsum(38+55*np.exp(-t*16))/SR)*np.exp(-t/.28)+.35*modes([97,143,211],[.16,.11,.07],[1,.7,.5],1.1),.66,1.1)
 m=int(1.1*SR); out=filt(noise(m),300,1500)*np.sin(np.pi*np.linspace(0,1,m)**.45)**2; add(x,out/np.abs(out).max(),.86,.16)
 save('steps_end',room(loud(x,1.8),.9,.3,2400),.95)
+# Claws inside the rock: four of them, dragged at the same time, heard through stone.
+R=np.random.default_rng(130)
+for v in range(3):
+    d=[.55,.8,.42][v]; n=int(d*SR); x=np.zeros(n+int(.2*SR)); k=np.linspace(0,1,n)
+    for c in range(4):
+        grit=np.diff(np.floor(np.cumsum(smooth(n,26,70,210)*(1.25-.5*k))/SR),prepend=0); s=2.6*filt(grit,420,2600)+filt(noise(n),500+c*160,1500+c*260)*smooth(n,45,0,1)**2*.5
+        add(x,s*np.sin(np.pi*k**.7)**.6,.012*c+R.uniform(0,.02),R.uniform(.7,1))
+    m=int(.09*SR); add(x,filt(noise(m),70,330)*np.exp(-np.arange(m)/SR/.02),0,.5*np.abs(x).max()); save(f'wall_scratch{v+1}',room(filt(x,hi=2300),.6,.5,1500),.85)
+# The False Friend, 3.1 seconds. The times belong to MimicEntity: four jerks of the neck, growing from 1.4, the skin breaks at 2.2.
+R=np.random.default_rng(131); n=int(3.3*SR); k=T(3.3); x=np.zeros(n)
+def crunch(at,g):
+    m=int(.22*SR); q=T(.22); add(x,filt(noise(m),160,2400)*np.exp(-q/.022)*1.3+np.sin(2*np.pi*np.cumsum(70+120*np.exp(-q/.02))/SR)*np.exp(-q/.05),at,g)
+    for _ in range(9): c=int(.018*SR); add(x,filt(noise(c),1300,5600)*np.exp(-np.arange(c)/SR/.0035),at+R.uniform(0,.09),g*R.uniform(.5,1.3))
+for at in (.1,.4,.65,.85): crunch(at,1.1)
+for i in range(9): crunch(1.4+i*.1+R.uniform(-.02,.02),.45+.05*i)
+add(x,creak(1.0,24,120),1.35,2.2)
+g=np.interp(k,[0,1.2,1.6,2.2,2.35,2.9,3.3],[0,0,.25,.45,1,.8,0]); f=np.interp(k,[0,1.3,2.15,2.4,3.3],[60,64,120,300,150])*(1+.06*smooth(n,17,-1,1))
+v=formants(glottal(f,n,.12,.55)+.7*glottal(f*.5,n,.08,.4)+.35*noise(n),[(420,900,1),(1100,2300,.9),(2700,3300,.5)],5); x+=v/np.abs(v).max()*g*1.7
+m=int(.5*SR); q=T(.5); add(x,filt(noise(m),90,1500)*np.exp(-q/.09)*1.6+np.sin(2*np.pi*np.cumsum(48+90*np.exp(-q/.04))/SR)*np.exp(-q/.16)*1.8,2.2,1.2)
+save('transform',room(loud(x,2.2),.7,.3,3600),.95)

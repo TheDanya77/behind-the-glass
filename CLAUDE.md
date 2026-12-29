@@ -6,7 +6,7 @@ Player-facing description, commands and config: see `README.md`.
 
 ## Status
 
-`build` passes against the real game. The house scan, automatic home detection and `/behindtheglass debug` were checked on a headless game test server. The Tenant, the Bent and the Knocker were also checked there walking through open and closed doors, the Ripper and the Mauler digging, climbing and dropping from ceilings, the long jumps of the Mauler, and the tree events. The Gallows was tested there too, and once in the real client with screenshots: walking, crushing a house, catching and eating. The Snatcher was tested the same way, and seen in the client: jumpscare, swoop, carrying, dropping and flying away. The events in `Stalking` were checked on the game test server by the sounds each player receives, and `cave_eyes` in the client with screenshots. The voices were checked with a dedicated server and two real clients with Simple Voice Chat, using test tones instead of speech: nobody has heard a real voice yet, and whispering was not tested. Nobody has listened to `steps_end` in the game yet. Nobody has seen the Mauler in the client yet. The author has started the client, but "Test in game" is not finished.
+`build` passes against the real game. The house scan, automatic home detection and `/behindtheglass debug` were checked on a headless game test server. The Tenant, the Bent and the Knocker were also checked there walking through open and closed doors, the Ripper and the Mauler digging, climbing and dropping from ceilings, the long jumps of the Mauler, and the tree events. The Gallows was tested there too, and once in the real client with screenshots: walking, crushing a house, catching and eating. The Snatcher was tested the same way, and seen in the client: jumpscare, swoop, carrying, dropping and flying away. The events in `Stalking` were checked on the game test server by the sounds each player receives, and `cave_eyes` in the client with screenshots. The voices were checked with a dedicated server and two real clients with Simple Voice Chat, using test tones instead of speech: nobody has heard a real voice yet, and whispering was not tested. The False Friend was checked on the game test server and in the client with screenshots of the whole transformation; the silence in the client by the sounds that were played; last words with the same two clients as the voices. Nobody has listened to `steps_end`, `wall_scratch` or `transform` in the game yet. Nobody has seen the Mauler in the client yet. The author has started the client, but "Test in game" is not finished.
 
 1. Done: the build compiles without errors.
 2. Then start the client and go through "Test in game" below.
@@ -54,16 +54,19 @@ Paths are relative to `src/main/java/dev/danya/behindtheglass/`.
 | `entity/TenantEntity`, `BentEntity`, `KnockerEntity`, `RipperEntity`, `MaulerEntity` | What is special about each monster. The Ripper replaces `pursue()` with its own digging and climbing. The Mauler extends it and adds long jumps |
 | `entity/GallowsEntity` | The 50-block giant. No navigation and no collisions: it glides, six feet are planted in the world, a tentacle carries the player as a passenger |
 | `entity/SnatcherEntity` | Ordinary hunter on foot that sometimes flies: `WINDUP`, `CHARGE` (swoop), `LIFT`, then it drops the player. `FLEE` when almost dead |
+| `entity/MimicEntity` | The False Friend. A Tenant that looks like a player until `TRANSFORM`. Its tick constants drive the entity, `DisguiseModel` and the sound `transform` together |
 | `entity/Grip` | For monsters that carry a player as a passenger (`Grip.Holder`): blocks dismounting, lets go on logout, counts the presses of the sneak key |
 | `item/HunterSword`, `item/DiaryItem` | Swords with double damage against `HauntEntity` and one power each. The diary opens `client/DiaryScreen`, its pages are in the language files (`book.behindtheglass.<volume>.<page>`, at most 14 lines of about 20 letters) |
-| `haunt/Stalking` | Steps on one spot, false friend sounds, and what happens in caves before a hunt. Sounds of friends are vanilla sounds with vanilla pitch, and go to one player only |
-| `voice/VoiceMemory` | Phrases of the players: permission, choosing, forgetting. Must not import anything from the voice chat |
+| `haunt/Stalking` | Steps on one spot, false friend sounds, silence, and what happens in caves before a hunt. Sounds of friends are vanilla sounds with vanilla pitch, and go only to the group of the victim |
+| `voice/VoiceMemory` | Phrases of the players: permission, choosing, last words, forgetting. Must not import anything from the voice chat |
 | `voice/VoicePlugin` | The only class that uses the API of Simple Voice Chat, which finds it by its annotation. Records on the voice thread, checks and plays on background threads |
 | `util/CaveSpots` | Dark places in a cave from which a monster can walk to the player |
 | `haunt/EventAttempt` | One try to start an event: who would see it, and the reason for the command if it fails |
 | `util/Sight` | Line of sight that goes through glass |
-| `net/` | `ScarePayload`, `DreadPayload` (server to client) |
+| `net/` | `ScarePayload`, `DreadPayload`, `SilencePayload` (server to client) |
 | `client/ScareClient` | Camera grab, shake, FOV, fog, heartbeat |
+| `client/SilenceClient` | Fades everything out and blocks new sounds, except the player's own and those of this mod |
+| `client/render/MimicRenderer`, `DisguiseRenderer` | Draws the False Friend: the player outside, the Tenant inside, both while it changes |
 | `client/render/EyeShine` | Glowing eye cubes of a watcher in complete darkness, scaled with distance and FOV. The painted eyes are smaller than a pixel from 20 blocks |
 | `client/model/*Model` | Animations, written by hand |
 | `client/model/*Geometry` | **Generated**, see below |
@@ -107,7 +110,8 @@ The author wants a new `mod_version` in `gradle.properties` with **every** chang
 - **Monsters are never saved** (`shouldBeSaved()` is false). Anything that must survive a restart goes in `PlayerHaunt`, with `HauntData.setDirty()`.
 - **Keep client classes off the server.** Only `client/` may import `net.minecraft.client`. `ModNetwork` touches `ScareClient` only inside handler lambdas.
 - **Breaking blocks** needs the config option and `EventHooks.canEntityGrief()`.
-- **Private sounds** go through `HauntDirector.whisperTo()`. Sounds everybody should hear use `level.playSound(null, ...)`.
+- **Scare sounds without a source are for the whole group**: `HauntDirector.playTo()` sends them to everybody within `GROUP_RADIUS`, because the author wants friends who stand together to hear the same. `whisperTo()` is only for what belongs to one player (the bed, the stinger). Sounds with a real source use `level.playSound(null, ...)`.
+- **A distant friend must be far from everybody in the group** (`Stalking.distantFriends()`), or the trick is obvious.
 - **Voices are private.** Record only through `VoiceMemory.mayRecord()`: the player was told, did not say no, and the server allows it. Never groups or whispering, never to disk, never into a log. If this changes, the notice in both language files and the README must change too.
 - **Only `voice/VoicePlugin` may import `de.maxhenkel.voicechat`.** Any other class would crash the game when the voice chat is missing.
 - **`/behindtheglass voice` is for everybody**, so every other subcommand needs `cheat(...)`.
@@ -137,9 +141,10 @@ Use a new world with cheats, survival mode, night. Monsters do not attack in cre
 8. During a hunt, `/time set day`: they walk north and disappear, and the Gallows collapses and crumbles.
 9. In a cave deeper than 10 blocks, `event hunt_tenant`: it comes out of the dark, not through the wall. Try `player_event <friend> hunt_bent` too.
 10. In a dark cave with a few torches behind you: `event pickaxe` (stand still: it stops), `torches_out`, `cave_eyes`. On the surface `event footsteps`: one spot, louder and louder, then the ending.
-11. With a friend more than 48 blocks away, `event friend` several times: only you hear it.
+11. With a friend more than 48 blocks away, `event friend` several times: you hear it, and so does whoever stands next to you. Then `event false_friend`: go up to it, the head turns around, and it runs at you. Alone it looks like you.
 12. With Simple Voice Chat and a friend more than 48 blocks away: the friend talks outside of groups, waits 5 seconds, then `event friend_voice`. `voice off` deletes everything.
-13. Join a dedicated server with two players: no crash on start, private sounds reach only one player.
+13. `event silence` in the rain. In a cave `event wall_scratch`: walk along a wall, and it keeps up.
+14. Join a dedicated server with two players: no crash on start, players together hear the same sounds, a player far away does not.
 
 ## Style
 
