@@ -26,7 +26,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Fights on foot at first. After some hits, when it is hurt or when it cannot reach somebody, it opens its wings, swoops down,
- * carries the player up and lets go. Almost dead, it flies away for good.
+ * carries the player up and lets go. It fights until it is dead, and only the morning makes it fly away.
  */
 public class SnatcherEntity extends HauntEntity implements Grip.Holder {
     private static final EntityDataAccessor<Boolean> AIRBORNE = SynchedEntityData.defineId(SnatcherEntity.class, EntityDataSerializers.BOOLEAN);
@@ -57,12 +57,10 @@ public class SnatcherEntity extends HauntEntity implements Grip.Holder {
     private static final int MISS_COOLDOWN = 80;
     private static final float STRUGGLE_DAMAGE = 10;
     private static final float SLIP_PRESSES = 9;
-    /** Those who slip out alone still fall, only not from the full height. */
-    private static final int SLIP_SLOW_FALL = 40;
+    /** For those who are freed by a hit. Those who slip out alone fall, only not from the full height. */
     private static final int SAVED_SLOW_FALL = 300;
 
     private static final float WEAK = 0.5F;
-    private static final float ALMOST_DEAD = 0.2F;
     private static final double GLIDE_DOWN = 0.32;
     private static final double GLIDE_SPEED = 0.3;
     private static final double FLEE_SPEED = 0.6;
@@ -88,6 +86,8 @@ public class SnatcherEntity extends HauntEntity implements Grip.Holder {
     // Client
     private float wings;
     private float wingsOld;
+    private float air;
+    private float airOld;
     private int beat;
 
     public SnatcherEntity(EntityType<? extends SnatcherEntity> type, Level level) {
@@ -113,6 +113,8 @@ public class SnatcherEntity extends HauntEntity implements Grip.Holder {
         this.getPassengers().forEach(this::positionRider);
         if (!this.level().isClientSide()) return;
         this.wingsOld = this.wings;
+        this.airOld = this.air;
+        this.air = Mth.approach(this.air, this.entityData.get(AIRBORNE) ? 1 : 0, 0.14F);
         boolean open = this.entityData.get(AIRBORNE) || this.getAction() == Action.WINDUP || this.getAction() == Action.SCARE;
         this.wings = Mth.approach(this.wings, open ? 1 : 0, open ? 0.16F : 0.07F);
         if (!this.entityData.get(AIRBORNE)) {
@@ -126,6 +128,11 @@ public class SnatcherEntity extends HauntEntity implements Grip.Holder {
     /** 0 folded on the back, 1 open. */
     public float wings(float partialTick) {
         return Mth.lerp(partialTick, this.wingsOld, this.wings);
+    }
+
+    /** 0 on its feet, 1 flying. For the legs, which need a moment for both. */
+    public float air(float partialTick) {
+        return Mth.lerp(partialTick, this.airOld, this.air);
     }
 
     /** Ticks since the wings started to beat, or 0. */
@@ -290,7 +297,7 @@ public class SnatcherEntity extends HauntEntity implements Grip.Holder {
         }
         player.resetFallDistance();
         if (this.grip.slips(player, this.random, SLIP_PRESSES, "message.behindtheglass.snatched")) {
-            this.finishFlight(SLIP_SLOW_FALL, FLIGHT_COOLDOWN);
+            this.finishFlight(0, FLIGHT_COOLDOWN);
             return;
         }
         boolean top = this.getY() - this.carryFrom >= this.carryHeight || this.verticalCollision && !this.verticalCollisionBelow || this.actionTicks > CLIMB_MAX_TICKS;
@@ -368,14 +375,6 @@ public class SnatcherEntity extends HauntEntity implements Grip.Holder {
         boolean hurt = super.hurt(source, amount);
         if (!hurt || this.level().isClientSide() || !this.isAlive() || !this.isHunting() || this.getAction() == Action.FLEE) return hurt;
         float now = this.getHealth();
-        if (now <= this.getMaxHealth() * ALMOST_DEAD) {
-            Entity attacker = source.getEntity();
-            Vec3 away = attacker == null || attacker.distanceToSqr(this) < 0.01 ? Vec3.ZERO : this.position().subtract(attacker.position()).multiply(1, 0, 1);
-            // Roughly away from whoever did it.
-            float turn = (this.random.nextFloat() - 0.5F) * 2;
-            this.flyAway(away.lengthSqr() < 0.5 ? Vec3.directionFromRotation(0, this.random.nextFloat() * 360) : away.normalize().yRot(turn));
-            return true;
-        }
         if (before > this.getMaxHealth() * WEAK && now <= this.getMaxHealth() * WEAK) {
             this.wantsToFly = true;
             this.flightCooldown = 0;

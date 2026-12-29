@@ -7,6 +7,9 @@ import net.minecraft.util.Mth;
 
 public class SnatcherModel extends HauntModel<SnatcherEntity> {
     private static final int LEGS = 6;
+    /** Hip and knee in flight, in degrees: front, middle and back legs. */
+    private static final float[] FOLD_UP = {-98, -84, -66};
+    private static final float[] FOLD_LO = {122, 112, 76};
 
     private final ModelPart body, abdomen, neck, head, jaw, beard;
     private final ModelPart[] leg = new ModelPart[LEGS], up = new ModelPart[LEGS], lo = new ModelPart[LEGS];
@@ -39,11 +42,11 @@ public class SnatcherModel extends HauntModel<SnatcherEntity> {
         float hold = blend(entity, partial, Action.LIFT);
         float swoop = blend(entity, partial, Action.CHARGE, Action.FLEE);
         float beat = entity.beat(partial);
-        this.pose(swing, amount, age, headYaw, headPitch, entity.hunch(partial), entity.wings(partial), beat, Mth.clamp(beat / 6, 0, 1), swoop, hold, scare,
+        this.pose(swing, amount, age, headYaw, headPitch, entity.hunch(partial), entity.wings(partial), beat, entity.air(partial), swoop, blend(entity, partial, Action.CHARGE), hold, scare,
                 blend(entity, partial, Action.WINDUP), Math.max(0, entity.attackAnim - partial) / 10);
     }
 
-    void pose(float swing, float amount, float age, float headYaw, float headPitch, float hunch, float wings, float beat, float air, float swoop, float hold, float scare, float windup, float attack) {
+    void pose(float swing, float amount, float age, float headYaw, float headPitch, float hunch, float wings, float beat, float air, float swoop, float reach, float hold, float scare, float windup, float attack) {
         float breath = Mth.sin(age * 0.09F);
         // The beat goes down at the start, together with the sound.
         float flap = Mth.cos(beat * Mth.TWO_PI / SnatcherEntity.BEAT_TICKS);
@@ -51,7 +54,11 @@ public class SnatcherModel extends HauntModel<SnatcherEntity> {
         float walk = amount * ground;
         hunch *= ground;
 
-        this.body.y += breath * 0.6F * ground + hunch * 13 + windup * 7 - Mth.sin(beat * Mth.TWO_PI / SnatcherEntity.BEAT_TICKS) * air * 2.5F;
+        float bob = -Mth.sin(beat * Mth.TWO_PI / SnatcherEntity.BEAT_TICKS) * air * 2.5F;
+        // On open wings and nothing else to do: the feet look for the ground.
+        float landing = Mth.clamp(1 - swoop - hold - windup, 0, 1);
+
+        this.body.y += breath * 0.6F * ground + hunch * 13 + windup * 7 + bob;
         this.body.xRot += (scare * -16 - windup * 12 + swoop * 14 - hold * 8 + walk * 6) * DEG;
         this.body.zRot += Mth.sin(swing * 0.5F) * walk * 0.05F;
         this.abdomen.xRot += (breath * 2 - swoop * 14 + hold * 18 - hunch * 14) * DEG;
@@ -62,23 +69,32 @@ public class SnatcherModel extends HauntModel<SnatcherEntity> {
             // Three legs are always on the ground: front and back of one side, the middle one of the other.
             float phase = swing * 0.95F + ((row == 1) == (side > 0) ? 0 : Mth.PI);
             float lift = Math.max(0, Mth.cos(phase)) * walk;
-            this.leg[i].y += hunch * 13 + windup * 7;
+            this.leg[i].y += hunch * 13 + windup * 7 + bob;
             this.leg[i].yRot += side * Mth.sin(phase) * walk * 0.42F;
             this.up[i].xRot -= (hunch * 28 + windup * 16 + lift * 24) * DEG;
             this.lo[i].xRot += (hunch * 17 + windup * 10 + lift * 14) * DEG;
             float tremble = twitch(age, 5 + i) * 0.12F * (1 - amount);
             this.up[i].xRot += tremble;
 
-            // In the air they hang down and trail behind, slightly out of step.
-            float sway = Mth.sin(age * 0.17F + i * 1.3F) * 5;
-            float trail = row == 0 ? 6 : row == 1 ? 0 : -8;
-            this.up[i].xRot = to(this.up[i].xRot, -20 + sway + trail, air);
-            this.lo[i].xRot = to(this.lo[i].xRot, 20 - sway * 1.4F, air);
-            // Reaching for somebody, then closed around them like a cage.
-            float reach = swoop * air * (row == 2 ? 0.3F : 1);
-            this.up[i].xRot -= reach * 26 * DEG;
-            this.up[i].xRot = to(this.up[i].xRot, -40, hold);
-            this.lo[i].xRot = to(this.lo[i].xRot, 58 + Mth.sin(age * 0.5F + i) * 3, hold);
+            // In the air they are folded like those of an insect, knees up. Every beat of the wings shakes them,
+            // from the front to the back, and each one also moves on its own.
+            float kick = Mth.sin((beat - 2 - row * 1.6F) * Mth.TWO_PI / SnatcherEntity.BEAT_TICKS);
+            float sway = Mth.sin(age * 0.17F + i * 1.3F);
+            float knee = FOLD_UP[row] + kick * 8 + sway * 6;
+            float shin = FOLD_LO[row] - kick * 15 - sway * 11;
+            // Open claws in front of somebody, and the back legs stay behind.
+            float grasp = row == 2 ? 0 : reach;
+            knee = Mth.lerp(grasp, knee, -82 + sway * 5);
+            shin = Mth.lerp(grasp, shin, 38 + kick * 9);
+            knee = Mth.lerp(landing, knee, -52 + sway * 3);
+            shin = Mth.lerp(landing, shin, 58 + kick * 6);
+            // Closed around them like a cage. It pulls tighter with every beat.
+            knee = Mth.lerp(hold, knee, -60 + kick * 4);
+            shin = Mth.lerp(hold, shin, 94 + kick * 7);
+            this.up[i].xRot = to(this.up[i].xRot, knee, air);
+            this.lo[i].xRot = to(this.lo[i].xRot, shin, air);
+            // The front ones point forward, the back ones trail behind.
+            this.leg[i].yRot += side * (row == 0 ? 14 : row == 2 ? -20 : 0) * DEG * air * (1 - hold) * (1 - landing);
 
             if (row != 0) continue;
             // The front legs hit and frame the face in a jumpscare.
@@ -113,7 +129,7 @@ public class SnatcherModel extends HauntModel<SnatcherEntity> {
 
     @Override
     protected float swimWeight(SnatcherEntity entity, float partialTick) {
-        return super.swimWeight(entity, partialTick) * (1 - Mth.clamp(entity.beat(partialTick) / 6, 0, 1));
+        return super.swimWeight(entity, partialTick) * (1 - entity.air(partialTick));
     }
 
     /** Like a jellyfish: all legs open slowly and close at once, and that pushes it forward. */

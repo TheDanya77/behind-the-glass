@@ -55,7 +55,7 @@ Paths are relative to `src/main/java/dev/danya/behindtheglass/`.
 | `entity/HauntEntity` | Shared state machine: watch, vanish, hunt, break in, jumpscare |
 | `entity/TenantEntity`, `BentEntity`, `KnockerEntity`, `RipperEntity`, `MaulerEntity` | What is special about each monster. The Ripper replaces `pursue()` with its own digging and climbing. The Mauler extends it and adds long jumps |
 | `entity/GallowsEntity` | The 50-block giant. No navigation and no collisions: it glides, six feet are planted in the world, a tentacle carries the player as a passenger |
-| `entity/SnatcherEntity` | Ordinary hunter on foot that sometimes flies: `WINDUP`, `CHARGE` (swoop), `LIFT`, then it drops the player. `FLEE` when almost dead |
+| `entity/SnatcherEntity` | Ordinary hunter on foot that sometimes flies: `WINDUP`, `CHARGE` (swoop), `LIFT`, then it drops the player. `FLEE` only in the morning |
 | `entity/MimicEntity` | The False Friend. A Tenant that looks like a player until `TRANSFORM`. Its tick constants drive the entity, `DisguiseModel` and the sound `transform` together |
 | `entity/FakePlayerWork` | What the False Friend does until it changes, as goals: gather (nearest tree or visible ore), collect the drops, visit the victim, hello, turn away. No walking without a reason. Its loot drops when it changes. Asks `mayChange()` before every block: config, `mobGriefing`, and never near the home of the victim |
 | `client/MapGhosts` | Shows the False Friend as a player on the radar of map mods (tested with Xaero's Minimap and JourneyMap): an undrawn player on the client in the same place, while the False Friend counts as invisible there |
@@ -140,7 +140,7 @@ Use a new world with cheats, survival mode, night. Monsters do not attack in cre
 4. `phase 3`, then `event knock`: open the door, and the ribs open right at eye level.
 5. `event hunt_tenant`, `hunt_bent`, `hunt_knocker`: they get in through glass or doors, and none gets stuck. `hunt_ripper`: comes through the wall, its legs fold in the tunnel, and it turns smoothly onto walls and ceilings. `hunt_mauler`: comes on four legs, stands up smoothly 30 blocks away, and never pauses after a jump.
    `hunt_gallows` (in a test world): the feet do not slide, the tentacle winds around you, and the mouth closes on you. Hitting the tentacle for 40 damage frees you, and so does tapping sneak.
-   `hunt_snatcher`: fight it, let it carry you up and drop you, then slip out by tapping sneak. It flies away when it is almost dead.
+   `hunt_snatcher`: fight it, let it carry you up and drop you, then slip out by tapping sneak. It can be killed, also in the air. Slipping out gives no slow falling.
 6. Near a forest, `event watch_trees_group`: up to four of them next to trees behind you. They leave one by one when you look at them.
 7. Stand in deep water, dive, and sit in a boat: `event hunt_*` reaches you, and the Tenant and the Knocker lie flat while they swim.
 8. During a hunt, `/time set day`: they walk north and disappear, and the Gallows collapses and crumbles.
