@@ -110,4 +110,35 @@ public class SnatcherModel extends HauntModel<SnatcherEntity> {
         this.jaw.xRot += (scare * 44 + attack * 26 + windup * 34 + Math.max(0, breath) * 5) * DEG + scare * Mth.sin(age * 4.1F) * 0.08F;
         this.beard.xRot += (swoop * 38 + breath * 3 + walk * Mth.sin(swing) * 6) * DEG;
     }
+
+    @Override
+    protected float swimWeight(SnatcherEntity entity, float partialTick) {
+        return super.swimWeight(entity, partialTick) * (1 - Mth.clamp(entity.beat(partialTick) / 6, 0, 1));
+    }
+
+    /** Like a jellyfish: all legs open slowly and close at once, and that pushes it forward. */
+    @Override
+    protected void stroke(SnatcherEntity entity, float swim, float phase, float power, float partial) {
+        float legs = swim * (1 - Math.max(0, entity.attackAnim - partial) / 10);
+        float push = 0;
+        for (int i = 0; i < LEGS; i++) {
+            int row = i % 3;
+            float open = open(phase - row * 0.35F) * power;
+            push += (1 - open) / LEGS;
+            this.leg[i].y += swim * 15;
+            this.up[i].xRot = to(this.up[i].xRot, -14 - open * 62, legs);
+            this.lo[i].xRot = to(this.lo[i].xRot, 34 - open * 16, legs);
+        }
+        this.body.y += swim * (15 - push * 4);
+        this.body.xRot += (12 - push * 8) * DEG * swim;
+        this.abdomen.xRot += (push * 20 - 6) * DEG * swim;
+        for (int i = 0; i < 2; i++) this.tip[i].zRot += (i == 0 ? 1 : -1) * Mth.sin(phase + 1) * 0.08F * swim;
+        this.beard.xRot += (0.5F + push * 0.3F) * swim;
+    }
+
+    /** 0..1. Opens during the first two thirds and closes in the last one. */
+    private static float open(float phase) {
+        float t = Mth.positiveModulo(phase / Mth.TWO_PI, 1);
+        return t < 0.66F ? Mth.sin(t / 0.66F * Mth.HALF_PI) : Mth.cos((t - 0.66F) / 0.34F * Mth.HALF_PI);
+    }
 }

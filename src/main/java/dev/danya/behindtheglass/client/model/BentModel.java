@@ -100,4 +100,23 @@ public class BentModel extends HauntModel<BentEntity> {
             this.hair.yScale = Mth.lerp(cling, 1, 0.45F);
         }
     }
+
+    /** Rows with both front limbs at once, and the back ones follow. */
+    @Override
+    protected void stroke(BentEntity entity, float swim, float phase, float power, float partial) {
+        for (int i = 0; i < 4; i++) {
+            float k = i % 2 == 0 ? 1 : -1;
+            float p = phase * 1.2F - (i < 2 ? 0 : 1.2F);
+            float pull = Math.max(0, Mth.sin(p)) * power * swim;
+            float fold = Math.max(0, -Mth.sin(p)) * power * swim;
+            this.upper[i].xRot -= Mth.cos(p) * 0.75F * power * swim;
+            this.upper[i].zRot += k * (0.2F * swim + pull * 0.3F);
+            this.lower[i].zRot += k * (fold * 0.45F - pull * 0.55F - 0.25F * swim);
+        }
+        float glide = Mth.sin(phase * 1.2F) * power * swim;
+        this.body.xRot += glide * 0.12F;
+        this.body.y -= glide * 2.5F;
+        this.abdomen.xRot -= Mth.sin(phase * 1.2F - 0.9F) * 0.2F * power * swim;
+        this.hair.xRot += swim * 0.4F;
+    }
 }

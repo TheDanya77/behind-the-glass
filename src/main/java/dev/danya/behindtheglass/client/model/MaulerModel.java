@@ -155,4 +155,34 @@ public class MaulerModel extends HauntModel<MaulerEntity> {
         this.root.zRot += ceiling * Mth.PI;
         this.root.y -= ceiling * HEIGHT;
     }
+
+    /** Not while it holds on to a wall or a ceiling under water. */
+    @Override
+    protected float swimWeight(MaulerEntity entity, float partialTick) {
+        return super.swimWeight(entity, partialTick) * (1 - entity.onWall(partialTick)) * (1 - entity.onCeiling(partialTick));
+    }
+
+    /** Like a dog: the back is level and the head stays up, the arms dig through the water in turns, the hind legs kick. */
+    @Override
+    protected void stroke(MaulerEntity entity, float swim, float phase, float power, float partial) {
+        float arms = swim * (1 - Math.max(0, entity.attackAnim - partial) / 10);
+        float paddle = phase * 1.5F;
+        this.pelvis.xRot += 26 * DEG * swim;
+        this.neck.xRot -= 24 * DEG * swim;
+        this.pelvis.zRot += Mth.sin(paddle) * 0.07F * power * swim;
+        this.pelvis.y -= Math.abs(Mth.cos(paddle)) * 2.5F * power * swim;
+        for (int i = 0; i < 2; i++) {
+            float k = i == 0 ? 1 : -1;
+            float p = paddle + i * Mth.PI;
+            float fold = Math.max(0, -Mth.sin(p)) * power;
+            this.arm[i].xRot = to(this.arm[i].xRot, -92 - Mth.cos(p) * 42 * power, arms);
+            this.arm[i].zRot = to(this.arm[i].zRot, -k * 8, arms);
+            this.fore[i].xRot = to(this.fore[i].xRot, -16 - fold * 58, arms);
+            this.hand[i].xRot = to(this.hand[i].xRot, -8 + fold * 30, arms);
+            float kick = Mth.cos(p + 0.6F) * power * swim;
+            this.thigh[i].xRot += 0.1F * swim + kick * 0.6F;
+            this.shin[i].xRot += Math.max(0, -Mth.sin(p)) * 0.6F * power * swim;
+            this.paw[i].xRot += 0.7F * swim;
+        }
+    }
 }

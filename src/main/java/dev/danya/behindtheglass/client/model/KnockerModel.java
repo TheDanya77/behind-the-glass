@@ -144,4 +144,31 @@ public class KnockerModel extends HauntModel<KnockerEntity> {
         arm.zRot = to(arm.zRot, 0, weight);
         fore.xRot = to(fore.xRot, elbow, weight);
         fore.zRot = to(fore.zRot, roll, weight);
-    }}
+    }
+
+    /** The big arm pulls it along, the other one only paddles. The ribs open while it glides and clap shut with the pull. */
+    @Override
+    protected void stroke(KnockerEntity entity, float swim, float phase, float power, float partial) {
+        float arms = swim * (1 - Math.max(0, entity.attackAnim - partial) / 10);
+        float p = phase * 0.85F;
+        float back = Math.max(0, -Mth.sin(p)) * power;
+        this.armR.xRot = to(this.armR.xRot, -100 - Mth.cos(p) * 66 * power, arms);
+        this.armR.yRot = to(this.armR.yRot, 4 + back * 58, arms);
+        this.armR.zRot = to(this.armR.zRot, 0, arms);
+        this.foreR.xRot = to(this.foreR.xRot, -8 - back * 40, arms);
+        this.armL.xRot = to(this.armL.xRot, -62 + Mth.cos(p * 2) * 26 * power, arms);
+        this.armL.yRot = to(this.armL.yRot, -14, arms);
+        this.foreL.xRot = to(this.foreL.xRot, -34 - Mth.sin(p * 2) * 16 * power, arms);
+        this.chest.yRot -= Mth.sin(p) * 0.22F * power * swim;
+        float ribs = (12 + Mth.cos(p) * 20 * power) * swim * DEG;
+        this.doorL.yRot -= ribs;
+        this.doorR.yRot += ribs;
+        float kick = Mth.sin(p * 1.3F) * 15 * power;
+        this.thighL.xRot = to(this.thighL.xRot, 6 + kick, swim);
+        this.thighR.xRot = to(this.thighR.xRot, 6 - kick, swim);
+        this.shinL.xRot = to(this.shinL.xRot, 18 + Math.max(0, -kick), swim);
+        this.shinR.xRot = to(this.shinR.xRot, 18 + Math.max(0, kick), swim);
+        this.footL.xRot = to(this.footL.xRot, 52, swim);
+        this.footR.xRot = to(this.footR.xRot, 52, swim);
+    }
+}

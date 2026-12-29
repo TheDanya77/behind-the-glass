@@ -37,7 +37,7 @@ To test without installing: `./gradlew runClient`.
 
 In multiplayer they turn on whoever hits them, also with a bow, and go back to their victim 10 seconds after the last hit. So you can save a friend by drawing a monster away.
 
-All of them swim and dive, and none of them drowns. Water does not stop them, and a boat does not either.
+All of them swim and dive, each in its own way, and none of them drowns. Water does not stop them, and a boat does not either.
 
 ## Items
 

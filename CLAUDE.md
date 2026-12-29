@@ -110,6 +110,7 @@ The author wants a new `mod_version` in `gradle.properties` with **every** chang
 - **The wings of the Snatcher beat on the client.** Sound and picture both use `BEAT_TICKS`. While `AIRBORNE` is true, gravity is off, so every way out of the air must go through `setAirborne(false)`.
 - **Models use 32 units per block**, not 16. `HauntRenderer.scale()` halves them.
 - **The face is far in front of the hitbox.** If you change a pose or the geometry, also check `facePosition()`, `scareDistance()` and `HauntDirector.leanSpot()`.
+- **Swimming** is `stroke(...)` in each model, on top of `animate(...)`. `swimWeight(...)` fades it out for actions that need the limbs, and `HauntModel` stops the walk meanwhile. The Gallows wades and has none.
 - **Poses start from the rest pose.** `setupAnim` resets every part first. Fade actions with `blend(...)`, do not switch poses instantly.
 - **Monsters are never saved** (`shouldBeSaved()` is false). Anything that must survive a restart goes in `PlayerHaunt`, with `HauntData.setDirty()`.
 - **Keep client classes off the server.** Only `client/` may import `net.minecraft.client`. `ModNetwork` touches `ScareClient` only inside handler lambdas.

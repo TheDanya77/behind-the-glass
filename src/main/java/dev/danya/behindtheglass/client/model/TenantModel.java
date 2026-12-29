@@ -148,4 +148,29 @@ public class TenantModel extends HauntModel<TenantEntity> {
             this.foot[side].xRot = -bend - lift * 0.4F;
         }
     }
+
+    /** A long, slow crawl. The arms come back out to the sides, because they are too long to go over the water. */
+    @Override
+    protected void stroke(TenantEntity entity, float swim, float phase, float power, float partial) {
+        // When it is being watched it stops, also in the water.
+        power *= 1 - blend(entity, partial, Action.FROZEN);
+        float arms = swim * (1 - Math.max(0, entity.attackAnim - partial) / 10);
+        this.chest.yRot += Mth.sin(phase) * 0.24F * power * swim;
+        this.abdomen.xRot += Mth.sin(phase * 2) * 0.06F * power * swim;
+        for (int side = 0; side < 2; side++) {
+            float k = side == 0 ? 1 : -1;
+            float p = phase + side * Mth.PI;
+            float back = Math.max(0, -Mth.sin(p)) * power;
+            this.arm[side].xRot = to(this.arm[side].xRot, -98 - Mth.cos(p) * 70 * power, arms);
+            this.arm[side].yRot = to(this.arm[side].yRot, -k * (6 + back * 62), arms);
+            this.arm[side].zRot = to(this.arm[side].zRot, 0, arms);
+            this.fore[side].xRot = to(this.fore[side].xRot, -10 - back * 46, arms);
+            this.fore[side].zRot = to(this.fore[side].zRot, 0, arms);
+            float kick = Mth.sin(phase * 1.6F + side * Mth.PI) * power;
+            this.thigh[side].xRot = to(this.thigh[side].xRot, 2 + kick * 21, swim);
+            this.shin[side].xRot = to(this.shin[side].xRot, 14 + Math.max(0, -kick) * 26, swim);
+            this.foot[side].xRot = to(this.foot[side].xRot, 58, swim);
+        }
+        this.hairB.xRot += Mth.sin(phase) * 0.12F * swim;
+    }
 }

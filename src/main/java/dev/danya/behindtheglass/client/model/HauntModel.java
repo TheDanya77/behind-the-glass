@@ -34,11 +34,29 @@ public abstract class HauntModel<T extends HauntEntity> extends HierarchicalMode
     @Override
     public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float age, float headYaw, float headPitch) {
         this.whole.getAllParts().forEach(ModelPart::resetPose);
-        this.animate(entity, limbSwing, Math.min(limbSwingAmount, 1), age, age - entity.tickCount, headYaw * DEG, headPitch * DEG);
         float partialTick = age - entity.tickCount;
-        // Upright for the jumpscare, otherwise the face would be in the wrong place.
-        this.swim(entity.swim(partialTick) * (1 - entity.blend(Action.SCARE, partialTick)));
+        float speed = Math.min(limbSwingAmount, 1);
+        float swim = this.swimWeight(entity, partialTick);
+        this.animate(entity, limbSwing, speed * (1 - swim), age, partialTick, headYaw * DEG, headPitch * DEG);
+        if (swim <= 0) return;
+        // Treads water slowly, and pulls harder the faster it is.
+        this.stroke(entity, swim, age * 0.12F + limbSwing * 0.22F, 0.55F + 0.45F * speed, partialTick);
+        this.swim(swim);
     }
+
+    /** Upright for the jumpscare, otherwise the face would be in the wrong place. Whatever else needs the limbs also goes first. */
+    protected float swimWeight(T entity, float partialTick) {
+        return entity.swim(partialTick) * (1 - blend(entity, partialTick, Action.SCARE, Action.GLASS, Action.CLING, Action.KNOCK, Action.SLAM, Action.DIG,
+                Action.WINDUP, Action.CHARGE, Action.STUNNED, Action.LIFT, Action.FLEE, Action.TRANSFORM));
+    }
+
+    /**
+     * The limbs in the water, on top of the pose from animate().
+     *
+     * @param phase grows with time, one stroke every 2 PI
+     * @param power 0.55 on the spot, 1 at full speed
+     */
+    protected void stroke(T entity, float swim, float phase, float power, float partialTick) {}
 
     /** Those that walk upright lie down in the water. The feet are the pivot, so the body also has to move up and back. */
     void swim(float amount) {

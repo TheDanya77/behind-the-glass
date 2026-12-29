@@ -108,4 +108,37 @@ public class RipperModel extends HauntModel<RipperEntity> {
         this.root.zRot += ceiling * Mth.PI;
         this.root.y -= ceiling * HEIGHT;
     }
+
+    /** Not while it holds on to a wall or a ceiling under water. */
+    @Override
+    protected float swimWeight(RipperEntity entity, float partialTick) {
+        return super.swimWeight(entity, partialTick) * (1 - entity.onWall(partialTick)) * (1 - entity.onCeiling(partialTick));
+    }
+
+    /** Winds through the water like a snake. The blades pull in turns, the other legs trail behind. */
+    @Override
+    protected void stroke(RipperEntity entity, float swim, float phase, float power, float partial) {
+        float wave = phase * 1.3F;
+        this.chest.yRot += Mth.sin(wave) * 0.22F * power * swim;
+        this.neck.yRot -= Mth.sin(wave) * 0.2F * power * swim;
+        this.abdomen.yRot += Mth.sin(wave - 1) * 0.42F * power * swim;
+        this.body.yRot -= Mth.sin(wave) * 0.12F * power * swim;
+        this.body.zRot += Mth.cos(wave) * 0.1F * power * swim;
+        for (int i = 0; i < 6; i++) {
+            float k = i % 2 == 0 ? 1 : -1;
+            float p = wave + (i % 2) * Mth.PI;
+            if (i < 2) {
+                float pull = Math.max(0, Mth.sin(p)) * power * swim;
+                float fold = Math.max(0, -Mth.sin(p)) * power * swim;
+                this.upper[i].xRot -= Mth.cos(p) * 0.8F * power * swim;
+                this.upper[i].zRot += k * pull * 0.3F;
+                this.lower[i].zRot += k * (fold * 0.4F - pull * 0.6F);
+            } else {
+                int row = i / 2;
+                this.upper[i].xRot += ((row == 1 ? 0.75F : 1) + Mth.sin(p - row * 0.9F) * 0.24F * power) * swim;
+                this.upper[i].zRot += k * 0.3F * swim;
+                this.lower[i].zRot -= k * (0.9F + Mth.sin(p - row * 0.9F - 0.7F) * 0.2F * power) * swim;
+            }
+        }
+    }
 }
