@@ -92,6 +92,17 @@ public class MimicEntity extends TenantEntity {
         return this.entityData.get(DISGUISED);
     }
 
+    /** Nothing has given it away yet. */
+    public boolean isPretending() {
+        return this.isDisguised() && this.getAction() != Action.TRANSFORM;
+    }
+
+    /** Only for the client, and only for the radar of map mods. See MapGhosts. It is drawn all the same. */
+    @Override
+    public boolean isInvisible() {
+        return this.level().isClientSide() && this.isPretending() || super.isInvisible();
+    }
+
     @Nullable
     public UUID getFriend() {
         return this.entityData.get(FRIEND).orElse(null);

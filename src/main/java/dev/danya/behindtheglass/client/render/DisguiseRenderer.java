@@ -54,6 +54,12 @@ final class DisguiseRenderer extends LivingEntityRenderer<MimicEntity, DisguiseM
         super.render(entity, yaw, partialTick, stack, buffers, light);
     }
 
+    /** It counts as invisible only for map mods. */
+    @Override
+    protected boolean isBodyVisible(MimicEntity entity) {
+        return true;
+    }
+
     static PlayerSkin skin(MimicEntity entity) {
         UUID friend = entity.getFriend();
         if (friend == null) return DefaultPlayerSkin.get(entity.getUUID());

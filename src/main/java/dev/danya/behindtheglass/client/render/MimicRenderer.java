@@ -23,6 +23,10 @@ public class MimicRenderer extends HauntRenderer<TenantEntity, TenantModel> {
         this.slim = new DisguiseRenderer(context, true);
     }
 
+    public static PlayerSkin skin(MimicEntity entity) {
+        return DisguiseRenderer.skin(entity);
+    }
+
     @Override
     public void render(TenantEntity entity, float yaw, float partialTick, PoseStack stack, MultiBufferSource buffers, int light) {
         if (!(entity instanceof MimicEntity mimic) || !mimic.isDisguised()) {

@@ -45,6 +45,7 @@ public class BehindTheGlassClient {
         modBus.addListener(BehindTheGlassClient::renderers);
         ScareClient.register(NeoForge.EVENT_BUS);
         SilenceClient.register(NeoForge.EVENT_BUS);
+        MapGhosts.register(NeoForge.EVENT_BUS);
         container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
     }
 

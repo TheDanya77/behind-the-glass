@@ -58,6 +58,7 @@ Paths are relative to `src/main/java/dev/danya/behindtheglass/`.
 | `entity/SnatcherEntity` | Ordinary hunter on foot that sometimes flies: `WINDUP`, `CHARGE` (swoop), `LIFT`, then it drops the player. `FLEE` when almost dead |
 | `entity/MimicEntity` | The False Friend. A Tenant that looks like a player until `TRANSFORM`. Its tick constants drive the entity, `DisguiseModel` and the sound `transform` together |
 | `entity/FakePlayerWork` | What the False Friend does while nobody is close: fells trees, digs, builds, walks. Asks `mayChange()` before every block: config, `mobGriefing`, and never near the home of the victim |
+| `client/MapGhosts` | Shows the False Friend as a player on the radar of map mods (tested with Xaero's Minimap and JourneyMap): an undrawn player on the client in the same place, while the False Friend counts as invisible there |
 | `entity/Grip` | For monsters that carry a player as a passenger (`Grip.Holder`): blocks dismounting, lets go on logout, counts the presses of the sneak key |
 | `item/HunterSword`, `item/DiaryItem` | Swords with double damage against `HauntEntity` and one power each. The diary opens `client/DiaryScreen`, its pages are in the language files (`book.behindtheglass.<volume>.<page>`, at most 14 lines of about 20 letters) |
 | `haunt/Stalking` | Steps on one spot, false friend sounds, silence, and what happens in caves before a hunt. Sounds of friends are vanilla sounds with vanilla pitch, and go only to the group of the victim |

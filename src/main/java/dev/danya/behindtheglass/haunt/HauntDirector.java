@@ -487,7 +487,7 @@ public final class HauntDirector {
         if (friends.isEmpty() && !Stalking.isAlone(player)) return attempt.fail("no_friend", (int) Stalking.FRIEND_AWAY);
         if (level.dimensionType().hasCeiling()) return attempt.fail("ceiling");
         if (CaveSpots.isDeep(level, player.blockPosition())) return attempt.fail("too_deep");
-        ServerPlayer friend = friends.isEmpty() ? player : friends.get(player.getRandom().nextInt(friends.size()));
+        ServerPlayer friend = friends.isEmpty() ? player : farAway(player, friends);
         Vec3 pos = null;
         BlockPos trunk = null;
         for (Vec3 spot : treeSpots(attempt, player, layout)) {
@@ -514,6 +514,14 @@ public final class HauntDirector {
         if (mimic == null) return attempt.fail("spawn");
         mimic.disguise(friend, trunk != null && level.getBlockState(trunk).is(BlockTags.LOGS) ? trunk : null);
         return true;
+    }
+
+    /** Best is one the client does not know about, or a map mod shows the same player twice. Otherwise the farthest. */
+    private static ServerPlayer farAway(ServerPlayer player, List<ServerPlayer> friends) {
+        double view = player.server.getPlayerList().getViewDistance() * 16 + 16;
+        List<ServerPlayer> unseen = friends.stream().filter(friend -> friend.level() != player.level() || friend.distanceTo(player) > view).toList();
+        if (!unseen.isEmpty()) return unseen.get(player.getRandom().nextInt(unseen.size()));
+        return friends.stream().max(Comparator.comparingDouble(friend -> friend.distanceTo(player))).orElseThrow();
     }
 
     /** With the voice of a friend, for everybody around the player. False if there is nothing to say. */
