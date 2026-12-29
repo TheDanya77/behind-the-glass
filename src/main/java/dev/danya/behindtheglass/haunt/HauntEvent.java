@@ -6,7 +6,7 @@ public enum HauntEvent {
     ROOF_STEPS,
     /** A single tap on a window. Nobody is there. */
     TAP,
-    /** Steps behind you that stop when you do. */
+    /** Steps on one spot behind you, louder and louder. Then nobody is there. */
     FOOTSTEPS,
     /** Breathing right behind you. */
     BREATH,
@@ -26,6 +26,14 @@ public enum HauntEvent {
     WATCH_FROM_INSIDE,
     /** Knocking at the door you use most. */
     KNOCK,
+    /** The sounds of a friend who is somewhere else. Multiplayer only. */
+    FRIEND,
+    /** Somebody mines in the dark of the cave, and listens when you listen. */
+    PICKAXE,
+    /** Your torches go out behind you. */
+    TORCHES_OUT,
+    /** A monster in the dark of the cave: only the eyes can be seen. */
+    CAVE_EYES,
     HUNT_TENANT,
     HUNT_BENT,
     HUNT_KNOCKER,

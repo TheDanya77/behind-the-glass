@@ -68,10 +68,14 @@ All three swords do double damage to the monsters of this mod, can be enchanted,
 
 The phase goes up every 2 nights (`nightsPerPhase` in the config).
 
-1. **Signs:** steps on the roof, taps on glass, a figure far away, somebody next to a tree.
+1. **Signs:** steps on the roof, taps on glass, a figure far away, somebody next to a tree, heavy steps on one spot that get louder and louder until they suddenly end.
 2. **Watching:** something at the windows, up to four of them between the trees, breathing behind you, knocks with nobody there.
 3. **Knocking:** the Knocker comes, you may wake up at night, rare attacks.
 4. **Attacks:** they come inside, and the Mauler hunts. Rarely, the Gallows comes. After an attack it gets quieter for a while.
+
+**Was that you?** In multiplayer you sometimes hear a friend walk, dig, eat or open a chest nearby, while they are really far away. Only you hear it. In caves it is only digging.
+
+**In caves** it starts quietly: somebody mines in the dark and stops when you stop to listen, torches behind you go out, and eyes look at you out of a dark tunnel. The torches drop as items, and without light ordinary monsters can spawn there too.
 
 **Caves are not safe.** From 10 blocks below the surface, the Tenant, the Bent, the Ripper and the Snatcher can come out of a dark part of the cave, 18 to 30 blocks away. This happens less often than on the surface, and only at night. Light and closed walls help, but the Ripper can also dig down from the surface to 45 blocks. The Mauler and the Gallows always start on the surface.
 
@@ -99,6 +103,9 @@ Stand inside your house, under a roof.
 | `/behindtheglass event watch_trees` | One of them next to a tree behind you. `watch_trees_group`: up to four. Needs trees 14 to 32 blocks away |
 | `/behindtheglass event watch_gallows` | The Gallows stands about 80 blocks away. It leaves when you look at it |
 | `/behindtheglass event knock` | Knocking (with a monster from phase 3) |
+| `/behindtheglass event footsteps` | The steps that get louder on one spot |
+| `/behindtheglass event friend` | Sounds of a friend. Needs another player at least 48 blocks away |
+| `/behindtheglass event pickaxe` | Mining in the dark. Also `torches_out` and `cave_eyes`. All three need a cave at least 10 blocks deep |
 | `/behindtheglass event hunt_tenant` | Attack. Also `hunt_bent`, `hunt_knocker`, `hunt_ripper`, `hunt_mauler`, `hunt_snatcher`, `hunt_gallows` |
 | `/behindtheglass player_event <player> hunt_tenant` | The same as `event`, but for another player. Works with every event, also from the server console |
 | `/behindtheglass phase 4` | Fixes the phase. `phase auto` returns to normal |
@@ -113,6 +120,7 @@ Monsters do not attack in creative mode, and nothing happens on Peaceful. By day
 `config/behindtheglass-common.toml`, or Mods → Behind the Glass → Config.
 Breaking windows, doors and other blocks also respects the `mobGriefing` gamerule.
 `digBlocks = false` stops the Ripper and the Mauler from digging and the Gallows from crushing trees and houses. **It really damages your house.** Broken blocks and the contents of chests drop as items.
+`putOutTorches = false` keeps your torches in caves burning.
 `cameraScares = false` turns off camera movement in jumpscares.
 
 ## Where things are

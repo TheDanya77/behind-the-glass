@@ -42,6 +42,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
@@ -72,6 +73,9 @@ public final class HauntDirector {
     private static final int DIGGER_MAX_DEPTH = 45;
     private static final double DARK_DISTANCE = 18;
     private static final double DARK_SPREAD = 12;
+    private static final int EYES_MIN = 14;
+    private static final int EYES_MAX = 24;
+    private static final int EYES_MAX_LIGHT = 2;
     /** Mining should stay playable: most hunts that would start in a cave turn into silence. */
     private static final float CAVE_HUNT_CHANCE = 0.25F;
 
@@ -102,7 +106,7 @@ public final class HauntDirector {
         for (ServerPlayer player : List.copyOf(event.getServer().getPlayerList().getPlayers())) tick(player);
     }
 
-    private static void later(int delay, Runnable action) {
+    static void later(int delay, Runnable action) {
         TASKS.add(new Task(ticks + delay, action));
     }
 
@@ -243,6 +247,14 @@ public final class HauntDirector {
                 weights.put(HauntEvent.BREATH, 3);
                 weights.put(HauntEvent.KNOCK, phase == 2 ? 3 : 9);
             }
+        } else if (inCave(player, haunt)) {
+            weights.put(HauntEvent.PICKAXE, 9);
+            weights.put(HauntEvent.FOOTSTEPS, 6);
+            if (phase >= 2) {
+                weights.put(HauntEvent.TORCHES_OUT, 8);
+                weights.put(HauntEvent.CAVE_EYES, 9);
+                weights.put(HauntEvent.BREATH, 4);
+            }
         } else {
             weights.put(HauntEvent.FOOTSTEPS, 8);
             weights.put(HauntEvent.FIGURE, 7);
@@ -252,6 +264,7 @@ public final class HauntDirector {
             if (phase >= 2) weights.put(HauntEvent.WATCH_GALLOWS, 3);
             if (phase >= 2 && home) weights.put(HauntEvent.WATCH_FROM_INSIDE, 12);
         }
+        if (Stalking.hasDistantFriend(player)) weights.put(HauntEvent.FRIEND, 9);
         if (phase >= 3) {
             int hunt = phase == 4 ? 9 : 2;
             weights.put(HauntEvent.HUNT_TENANT, hunt);
@@ -301,7 +314,7 @@ public final class HauntDirector {
         boolean done = switch (event) {
             case ROOF_STEPS -> roofSteps(attempt, player, layout);
             case TAP -> tap(attempt, player, layout);
-            case FOOTSTEPS -> footsteps(player);
+            case FOOTSTEPS -> Stalking.footsteps(player);
             case BREATH -> breath(player);
             case FIGURE -> figure(attempt, player);
             case WATCH_TREES -> watchTrees(attempt, player, layout, 1);
@@ -311,6 +324,10 @@ public final class HauntDirector {
             case WATCH_UPPER -> watchUpper(attempt, player, layout);
             case WATCH_FROM_INSIDE -> watchFromInside(attempt, player, layout);
             case KNOCK -> knock(attempt, player, haunt, layout, false);
+            case FRIEND -> Stalking.friend(attempt, player);
+            case PICKAXE -> Stalking.pickaxe(attempt, player);
+            case TORCHES_OUT -> Stalking.torchesOut(attempt, player, layout);
+            case CAVE_EYES -> caveEyes(attempt, player, layout);
             case HUNT_TENANT -> watchWindow(attempt, player, layout, true) || huntFromDark(attempt, player, ModRegistry.TENANT.get());
             case HUNT_BENT -> huntFromDark(attempt, player, ModRegistry.BENT.get());
             case HUNT_KNOCKER -> knock(attempt, player, haunt, layout, true);
@@ -329,7 +346,11 @@ public final class HauntDirector {
     // ------------------------------------------------------------------ sounds only one player hears
 
     public static void whisperTo(ServerPlayer player, SoundEvent sound, Vec3 pos, float volume, float pitch) {
-        player.connection.send(new ClientboundSoundPacket(BuiltInRegistries.SOUND_EVENT.wrapAsHolder(sound), SoundSource.HOSTILE,
+        whisperTo(player, sound, SoundSource.HOSTILE, pos, volume, pitch);
+    }
+
+    static void whisperTo(ServerPlayer player, SoundEvent sound, SoundSource source, Vec3 pos, float volume, float pitch) {
+        player.connection.send(new ClientboundSoundPacket(BuiltInRegistries.SOUND_EVENT.wrapAsHolder(sound), source,
                 pos.x, pos.y, pos.z, volume, pitch, player.getRandom().nextLong()));
     }
 
@@ -365,22 +386,9 @@ public final class HauntDirector {
         return true;
     }
 
-    private static Vec3 behind(ServerPlayer player, double distance) {
+    static Vec3 behind(ServerPlayer player, double distance) {
         Vec3 look = Vec3.directionFromRotation(0, player.getYRot());
         return player.position().subtract(look.scale(distance));
-    }
-
-    private static boolean footsteps(ServerPlayer player) {
-        for (int i = 0; i < 9; i++) {
-            int step = i;
-            later(i * 9, () -> {
-                // They only move while you move.
-                if (step < 3 || player.getKnownMovement().horizontalDistanceSqr() > 0.002) {
-                    whisperTo(player, ModRegistry.FOOTSTEP.get(), behind(player, 7 - step * 0.55), 1.5F, 0.9F + player.getRandom().nextFloat() * 0.1F);
-                }
-            });
-        }
-        return true;
     }
 
     private static boolean breath(ServerPlayer player) {
@@ -582,6 +590,29 @@ public final class HauntDirector {
         if (knocker == null) return false;
         knocker.setDoor(door, breakIn);
         return true;
+    }
+
+    /** Stands where no light reaches, in view as soon as the player turns around. */
+    private static boolean caveEyes(EventAttempt attempt, ServerPlayer player, @Nullable HomeLayout layout) {
+        ServerLevel level = player.serverLevel();
+        if (!CaveSpots.isDeep(level, player.blockPosition())) return attempt.fail("not_cave", CaveSpots.DEEP);
+        List<BlockPos> spots = CaveSpots.find(level, player.blockPosition(), EYES_MIN, EYES_MAX);
+        Collections.shuffle(spots, new Random(player.getRandom().nextLong()));
+        for (BlockPos spot : spots) {
+            if (level.getBrightness(LightLayer.BLOCK, spot) > EYES_MAX_LIGHT || layout != null && layout.contains(spot)) continue;
+            // The tall ones would have their face in the ceiling.
+            boolean high = level.getBlockState(spot.above(2)).getCollisionShape(level, spot.above(2)).isEmpty();
+            List<EntityType<? extends HauntEntity>> types = high ? List.of(ModRegistry.TENANT.get(), ModRegistry.SNATCHER.get(), ModRegistry.BENT.get(), ModRegistry.RIPPER.get())
+                    : List.of(ModRegistry.BENT.get(), ModRegistry.RIPPER.get());
+            EntityType<? extends HauntEntity> type = types.get(player.getRandom().nextInt(types.size()));
+            Vec3 pos = Vec3.atBottomCenterOf(spot);
+            if (!Sight.clear(level, player.getEyePosition(), pos.add(0, type.getHeight() * 0.8, 0)) || attempt.observed(pos)) continue;
+            if (spawn(player, type, pos, player.position(), Action.STAND) == null) return attempt.fail("spawn");
+            // Something has to make the player turn around.
+            later(50, () -> whisperTo(player, ModRegistry.BONE_CRACK.get(), pos.add(0, 1, 0), 2.0F, 0.7F));
+            return true;
+        }
+        return attempt.fail("no_dark_view", EYES_MIN, EYES_MAX);
     }
 
     /** On foot out of the dark: through the cave if the player is in one, otherwise over the land. */

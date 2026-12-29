@@ -24,6 +24,9 @@ public final class HauntConfig {
     public static final ModConfigSpec.BooleanValue DIG_BLOCKS = B
             .comment("The Ripper and the Mauler may dig through any block that can be broken, and the Gallows may crush trees and houses (also needs the mobGriefing gamerule).")
             .define("digBlocks", true);
+    public static final ModConfigSpec.BooleanValue PUT_OUT_TORCHES = B
+            .comment("Torches behind you in caves may go out and drop as items (also needs the mobGriefing gamerule).")
+            .define("putOutTorches", true);
     public static final ModConfigSpec.BooleanValue SLEEP_SCARES = B
             .comment("Something may wake you up at night.")
             .define("sleepScares", true);

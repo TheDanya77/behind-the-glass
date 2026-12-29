@@ -247,3 +247,9 @@ for v in range(2):
     d=[1.3,1.6][v]; n=int(d*SR); k=np.linspace(0,1,n); f=np.interp(k,[0,.2,.6,1],[[320,760,690,300],[280,620,840,260]][v])*(1+.05*smooth(n,28,-1,1))
     x=formants(glottal(f,n,.12,.5)+.35*noise(n),[(900,1300,1),(2300,2700,.9),(3900,4100,.5)],5); x=x/np.abs(x).max()+rattle(d,26,58)*.5; save(f'snatcher_call{v+1}',room(loud(x,2.2)*env(n,.03,.5),.9,.4,4200),.9)
 v1=scream(1.6,430,980,240,.2,.8,[(1000,1400,1),(2500,2900,.9),(3800,4100,.5)],.9,5); v2=scream(1.6,90,170,60,.24,.8,[(400,560,1),(1000,1200,.8)],.9,6); x=scare(v1+.8*v2,466,.3); add(x,rattle(1.5,40,75),0,.35*np.abs(x).max()); save('scare_snatcher',x,.88)
+# The end of the steps: pulled in, cut off, one deep blow, and a breath that is left over.
+n=int(.62*SR); u=np.linspace(0,1,n); pull=filt(noise(n),180,3600)*u**3.2; pull/=np.abs(pull).max(); moan=np.sin(2*np.pi*np.cumsum(70+230*u**2.5)/SR)*u**2.6
+x=np.zeros(int(2.1*SR)); add(x,(pull+.55*moan)*env(n,.02,.006),0,.85)
+t=T(1.1); add(x,np.sin(2*np.pi*np.cumsum(38+55*np.exp(-t*16))/SR)*np.exp(-t/.28)+.35*modes([97,143,211],[.16,.11,.07],[1,.7,.5],1.1),.66,1.1)
+m=int(1.1*SR); out=filt(noise(m),300,1500)*np.sin(np.pi*np.linspace(0,1,m)**.45)**2; add(x,out/np.abs(out).max(),.86,.16)
+save('steps_end',room(loud(x,1.8),.9,.3,2400),.95)

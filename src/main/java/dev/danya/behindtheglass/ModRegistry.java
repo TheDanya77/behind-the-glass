@@ -65,6 +65,7 @@ public final class ModRegistry {
     public static final DeferredHolder<SoundEvent, SoundEvent> ROOF_STEPS = sound("roof_steps");
     public static final DeferredHolder<SoundEvent, SoundEvent> SCRATCH = sound("scratch");
     public static final DeferredHolder<SoundEvent, SoundEvent> FOOTSTEP = sound("footstep");
+    public static final DeferredHolder<SoundEvent, SoundEvent> STEPS_END = sound("steps_end");
     public static final DeferredHolder<SoundEvent, SoundEvent> TENANT_STEP = sound("tenant_step");
     public static final DeferredHolder<SoundEvent, SoundEvent> BENT_STEP = sound("bent_step");
     public static final DeferredHolder<SoundEvent, SoundEvent> RIPPER_STEP = sound("ripper_step");

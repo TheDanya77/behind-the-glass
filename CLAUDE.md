@@ -6,7 +6,7 @@ Player-facing description, commands and config: see `README.md`.
 
 ## Status
 
-`build` passes against the real game. The house scan, automatic home detection and `/behindtheglass debug` were checked on a headless game test server. The Tenant, the Bent and the Knocker were also checked there walking through open and closed doors, the Ripper and the Mauler digging, climbing and dropping from ceilings, the long jumps of the Mauler, and the tree events. The Gallows was tested there too, and once in the real client with screenshots: walking, crushing a house, catching and eating. The Snatcher was tested the same way, and seen in the client: jumpscare, swoop, carrying, dropping and flying away. Nobody has seen the Mauler in the client yet. The author has started the client, but "Test in game" is not finished.
+`build` passes against the real game. The house scan, automatic home detection and `/behindtheglass debug` were checked on a headless game test server. The Tenant, the Bent and the Knocker were also checked there walking through open and closed doors, the Ripper and the Mauler digging, climbing and dropping from ceilings, the long jumps of the Mauler, and the tree events. The Gallows was tested there too, and once in the real client with screenshots: walking, crushing a house, catching and eating. The Snatcher was tested the same way, and seen in the client: jumpscare, swoop, carrying, dropping and flying away. The events in `Stalking` were checked on the game test server by the sounds each player receives, and `cave_eyes` in the client with screenshots. Nobody has listened to `steps_end` in the game yet. Nobody has seen the Mauler in the client yet. The author has started the client, but "Test in game" is not finished.
 
 1. Done: the build compiles without errors.
 2. Then start the client and go through "Test in game" below.
@@ -54,11 +54,13 @@ Paths are relative to `src/main/java/dev/danya/behindtheglass/`.
 | `entity/SnatcherEntity` | Ordinary hunter on foot that sometimes flies: `WINDUP`, `CHARGE` (swoop), `LIFT`, then it drops the player. `FLEE` when almost dead |
 | `entity/Grip` | For monsters that carry a player as a passenger (`Grip.Holder`): blocks dismounting, lets go on logout, counts the presses of the sneak key |
 | `item/HunterSword`, `item/DiaryItem` | Swords with double damage against `HauntEntity` and one power each. The diary opens `client/DiaryScreen`, its pages are in the language files (`book.behindtheglass.<volume>.<page>`, at most 14 lines of about 20 letters) |
+| `haunt/Stalking` | Steps on one spot, false friend sounds, and what happens in caves before a hunt. Sounds of friends are vanilla sounds with vanilla pitch, and go to one player only |
 | `util/CaveSpots` | Dark places in a cave from which a monster can walk to the player |
 | `haunt/EventAttempt` | One try to start an event: who would see it, and the reason for the command if it fails |
 | `util/Sight` | Line of sight that goes through glass |
 | `net/` | `ScarePayload`, `DreadPayload` (server to client) |
 | `client/ScareClient` | Camera grab, shake, FOV, fog, heartbeat |
+| `client/render/EyeShine` | Glowing eye cubes of a watcher in complete darkness, scaled with distance and FOV. The painted eyes are smaller than a pixel from 20 blocks |
 | `client/model/*Model` | Animations, written by hand |
 | `client/model/*Geometry` | **Generated**, see below |
 
@@ -127,7 +129,9 @@ Use a new world with cheats, survival mode, night. Monsters do not attack in cre
 7. Stand in deep water, dive, and sit in a boat: `event hunt_*` reaches you, and the Tenant and the Knocker lie flat while they swim.
 8. During a hunt, `/time set day`: they walk north and disappear, and the Gallows collapses and crumbles.
 9. In a cave deeper than 10 blocks, `event hunt_tenant`: it comes out of the dark, not through the wall. Try `player_event <friend> hunt_bent` too.
-10. Join a dedicated server with two players: no crash on start, private sounds reach only one player.
+10. In a dark cave with a few torches behind you: `event pickaxe` (stand still: it stops), `torches_out`, `cave_eyes`. On the surface `event footsteps`: one spot, louder and louder, then the ending.
+11. With a friend more than 48 blocks away, `event friend` several times: only you hear it.
+12. Join a dedicated server with two players: no crash on start, private sounds reach only one player.
 
 ## Style
 
