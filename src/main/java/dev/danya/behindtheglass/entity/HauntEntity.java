@@ -8,6 +8,7 @@ import dev.danya.behindtheglass.home.HomeLayout;
 import dev.danya.behindtheglass.home.HomeScanner;
 import dev.danya.behindtheglass.home.WindowSpot;
 import dev.danya.behindtheglass.net.ScarePayload;
+import dev.danya.behindtheglass.util.CaveSpots;
 import dev.danya.behindtheglass.util.Sight;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -686,19 +687,34 @@ public abstract class HauntEntity extends Monster {
     /** Turns up on another side of the player. Never while somebody could see it leave or arrive. */
     private boolean relocate(ServerPlayer target) {
         if (Sight.observed(this, Sight.ON_SCREEN)) return false;
+        if (this.getType() != ModRegistry.MAULER.get() && CaveSpots.isDeep(this.level(), target.blockPosition())) {
+            List<BlockPos> cave = CaveSpots.find(this.level(), target.blockPosition(), 12, 22);
+            for (int i = 0; i < 20 && !cave.isEmpty(); i++) {
+                Vec3 spot = Vec3.atBottomCenterOf(cave.remove(this.random.nextInt(cave.size())));
+                if (this.mayTurnUpAt(spot)) return this.turnUpAt(spot);
+            }
+        }
         for (int i = 0; i < 20; i++) {
             Vec3 way = Vec3.directionFromRotation(0, this.random.nextFloat() * 360).scale(12 + this.random.nextDouble() * 10);
             BlockPos column = BlockPos.containing(target.position().add(way));
             if (!this.level().hasChunkAt(column)) continue;
             BlockPos ground = this.level().getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column);
             Vec3 spot = Vec3.atBottomCenterOf(ground);
-            if (Math.abs(ground.getY() - target.getY()) > 12 || spot.distanceToSqr(this.position()) < 8 * 8 || !this.level().getFluidState(ground.below()).isEmpty()
-                    || !this.level().noCollision(this, this.getBoundingBox().move(spot.subtract(this.position()))) || Sight.spotObserved(this.level(), spot)) continue;
-            this.moveTo(spot.x, spot.y, spot.z, this.getYRot(), 0);
-            this.madeProgress();
-            return true;
+            if (Math.abs(ground.getY() - target.getY()) > 12 || !this.level().getFluidState(ground.below()).isEmpty() || !this.mayTurnUpAt(spot)) continue;
+            return this.turnUpAt(spot);
         }
         return false;
+    }
+
+    private boolean mayTurnUpAt(Vec3 spot) {
+        return spot.distanceToSqr(this.position()) >= 8 * 8 && this.level().noCollision(this, this.getBoundingBox().move(spot.subtract(this.position())))
+                && !Sight.spotObserved(this.level(), spot);
+    }
+
+    private boolean turnUpAt(Vec3 spot) {
+        this.moveTo(spot.x, spot.y, spot.z, this.getYRot(), 0);
+        this.madeProgress();
+        return true;
     }
 
     /** One tick of getting closer. */

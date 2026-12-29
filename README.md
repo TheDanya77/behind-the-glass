@@ -73,6 +73,8 @@ The phase goes up every 2 nights (`nightsPerPhase` in the config).
 3. **Knocking:** the Knocker comes, you may wake up at night, rare attacks.
 4. **Attacks:** they come inside, and the Mauler hunts. Rarely, the Gallows comes. After an attack it gets quieter for a while.
 
+**Caves are not safe.** From 10 blocks below the surface, the Tenant, the Bent, the Ripper and the Snatcher can come out of a dark part of the cave, 18 to 30 blocks away. This happens less often than on the surface, and only at night. Light and closed walls help, but the Ripper can also dig down from the surface to 45 blocks. The Mauler and the Gallows always start on the surface.
+
 Some sounds are sent to one player only. In multiplayer your friends may honestly hear nothing.
 
 ## How they find your home
@@ -98,11 +100,13 @@ Stand inside your house, under a roof.
 | `/behindtheglass event watch_gallows` | The Gallows stands about 80 blocks away. It leaves when you look at it |
 | `/behindtheglass event knock` | Knocking (with a monster from phase 3) |
 | `/behindtheglass event hunt_tenant` | Attack. Also `hunt_bent`, `hunt_knocker`, `hunt_ripper`, `hunt_mauler`, `hunt_snatcher`, `hunt_gallows` |
+| `/behindtheglass player_event <player> hunt_tenant` | The same as `event`, but for another player. Works with every event, also from the server console |
 | `/behindtheglass phase 4` | Fixes the phase. `phase auto` returns to normal |
 | `/behindtheglass wake` | The visitor next to your bed |
 | `/behindtheglass clear` | Removes all monsters nearby |
 
-Monsters do not attack in creative mode, and nothing happens on Peaceful.
+If an event cannot start, the command says why. Hunts started by a command only avoid the eyes of the hunted player; other players may see the monster appear.
+Monsters do not attack in creative mode, and nothing happens on Peaceful. By day a hunting monster leaves after a few seconds.
 
 ## Config
 

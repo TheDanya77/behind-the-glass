@@ -16,6 +16,7 @@ import dev.danya.behindtheglass.home.HomeScanner;
 import dev.danya.behindtheglass.home.HomeTracker;
 import dev.danya.behindtheglass.home.WindowSpot;
 import dev.danya.behindtheglass.net.DreadPayload;
+import dev.danya.behindtheglass.util.CaveSpots;
 import dev.danya.behindtheglass.util.Sight;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -29,6 +30,7 @@ import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -68,6 +70,10 @@ public final class HauntDirector {
     private static final double TREE_GAP = 4;
     /** Those that dig get down by themselves, so they may also start far above. */
     private static final int DIGGER_MAX_DEPTH = 45;
+    private static final double DARK_DISTANCE = 18;
+    private static final double DARK_SPREAD = 12;
+    /** Mining should stay playable: most hunts that would start in a cave turn into silence. */
+    private static final float CAVE_HUNT_CHANCE = 0.25F;
 
     public static void register(IEventBus bus) {
         bus.addListener(HauntDirector::onServerTick);
@@ -160,6 +166,7 @@ public final class HauntDirector {
         if (monstersNear(player)) return;
         for (int attempt = 0; attempt < 4; attempt++) {
             HauntEvent event = pick(player, haunt, phase);
+            if (event != null && event.isHunt() && inCave(player, haunt) && player.getRandom().nextFloat() >= CAVE_HUNT_CHANCE) return;
             if (event != null && run(player, event)) {
                 haunt.lastEvent = event;
                 return;
@@ -267,30 +274,50 @@ public final class HauntDirector {
         return null;
     }
 
-    /** Returns false if the event is not possible right now. Also used by the debug command. */
+    /** Deep under the ground, and not in the cellar of the own house. */
+    private static boolean inCave(ServerPlayer player, PlayerHaunt haunt) {
+        boolean atHome = haunt.homeNear(player, 64) != null && haunt.layout != null && haunt.layout.contains(player.blockPosition());
+        return !atHome && CaveSpots.isDeep(player.level(), player.blockPosition());
+    }
+
+    /** Returns false if the event is not possible right now. */
     public static boolean run(ServerPlayer player, HauntEvent event) {
+        return run(player, event, new EventAttempt(player, false));
+    }
+
+    /** For the commands. Returns null if it has begun, otherwise the reason why not. */
+    @Nullable
+    public static Component runByCommand(ServerPlayer player, HauntEvent event) {
+        EventAttempt attempt = new EventAttempt(player, event.isHunt());
+        rescan(player, haunt(player));
+        if (player.level().getDifficulty() == Difficulty.PEACEFUL) attempt.fail("peaceful");
+        else if (run(player, event, attempt)) return null;
+        return attempt.reason();
+    }
+
+    private static boolean run(ServerPlayer player, HauntEvent event, EventAttempt attempt) {
         PlayerHaunt haunt = haunt(player);
         HomeLayout layout = haunt.homeNear(player, 64) == null ? null : haunt.layout;
         boolean done = switch (event) {
-            case ROOF_STEPS -> roofSteps(player, layout);
-            case TAP -> tap(player, layout);
+            case ROOF_STEPS -> roofSteps(attempt, player, layout);
+            case TAP -> tap(attempt, player, layout);
             case FOOTSTEPS -> footsteps(player);
             case BREATH -> breath(player);
-            case FIGURE -> figure(player);
-            case WATCH_TREES -> watchTrees(player, layout, 1);
-            case WATCH_TREES_GROUP -> watchTrees(player, layout, 4);
-            case WATCH_GALLOWS -> gallows(player, GALLOWS_WATCH_DISTANCE, Action.STAND);
-            case WATCH_WINDOW -> watchWindow(player, layout, false);
-            case WATCH_UPPER -> watchUpper(player, layout);
-            case WATCH_FROM_INSIDE -> watchFromInside(player, layout);
-            case KNOCK -> knock(player, haunt, layout, false);
-            case HUNT_TENANT -> watchWindow(player, layout, true) || huntFromDark(player, ModRegistry.TENANT.get());
-            case HUNT_BENT -> huntFromDark(player, ModRegistry.BENT.get());
-            case HUNT_KNOCKER -> knock(player, haunt, layout, true);
-            case HUNT_RIPPER -> huntFromDark(player, ModRegistry.RIPPER.get());
-            case HUNT_MAULER -> huntFromDark(player, ModRegistry.MAULER.get());
-            case HUNT_SNATCHER -> huntFromDark(player, ModRegistry.SNATCHER.get());
-            case HUNT_GALLOWS -> gallows(player, GALLOWS_DISTANCE, Action.HUNT);
+            case FIGURE -> figure(attempt, player);
+            case WATCH_TREES -> watchTrees(attempt, player, layout, 1);
+            case WATCH_TREES_GROUP -> watchTrees(attempt, player, layout, 4);
+            case WATCH_GALLOWS -> gallows(attempt, player, GALLOWS_WATCH_DISTANCE, Action.STAND);
+            case WATCH_WINDOW -> watchWindow(attempt, player, layout, false);
+            case WATCH_UPPER -> watchUpper(attempt, player, layout);
+            case WATCH_FROM_INSIDE -> watchFromInside(attempt, player, layout);
+            case KNOCK -> knock(attempt, player, haunt, layout, false);
+            case HUNT_TENANT -> watchWindow(attempt, player, layout, true) || huntFromDark(attempt, player, ModRegistry.TENANT.get());
+            case HUNT_BENT -> huntFromDark(attempt, player, ModRegistry.BENT.get());
+            case HUNT_KNOCKER -> knock(attempt, player, haunt, layout, true);
+            case HUNT_RIPPER -> huntFromDark(attempt, player, ModRegistry.RIPPER.get());
+            case HUNT_MAULER -> huntFromDark(attempt, player, ModRegistry.MAULER.get());
+            case HUNT_SNATCHER -> huntFromDark(attempt, player, ModRegistry.SNATCHER.get());
+            case HUNT_GALLOWS -> gallows(attempt, player, GALLOWS_DISTANCE, Action.HUNT);
         };
         if (done && event.isHunt()) {
             haunt.calmDown();
@@ -306,8 +333,16 @@ public final class HauntDirector {
                 pos.x, pos.y, pos.z, volume, pitch, player.getRandom().nextLong()));
     }
 
-    private static boolean roofSteps(ServerPlayer player, @Nullable HomeLayout layout) {
-        if (layout == null || layout.roof().isEmpty()) return false;
+    /** Why there is no scanned house to work with. */
+    private static boolean noLayout(EventAttempt attempt, ServerPlayer player) {
+        PlayerHaunt haunt = haunt(player);
+        if (haunt.home() == null) return attempt.fail("no_home");
+        return attempt.fail(haunt.homeNear(player, 64) == null ? "far_home" : "no_scan");
+    }
+
+    private static boolean roofSteps(EventAttempt attempt, ServerPlayer player, @Nullable HomeLayout layout) {
+        if (layout == null) return noLayout(attempt, player);
+        if (layout.roof().isEmpty()) return attempt.fail("no_roof");
         RandomSource random = player.getRandom();
         Vec3 from = Vec3.atCenterOf(layout.roof().get(random.nextInt(layout.roof().size())));
         // Walks from a random corner to the spot right above the player and stops there.
@@ -321,11 +356,11 @@ public final class HauntDirector {
         return true;
     }
 
-    private static boolean tap(ServerPlayer player, @Nullable HomeLayout layout) {
-        if (layout == null) return false;
+    private static boolean tap(EventAttempt attempt, ServerPlayer player, @Nullable HomeLayout layout) {
+        if (layout == null) return noLayout(attempt, player);
         WindowSpot window = layout.windows().stream().filter(WindowSpot::glass)
                 .min(Comparator.comparingDouble(w -> w.center().distSqr(player.blockPosition()))).orElse(null);
-        if (window == null) return false;
+        if (window == null) return attempt.fail("no_glass");
         whisperTo(player, ModRegistry.TAP_GLASS.get(), Vec3.atCenterOf(window.center()), 1.5F, 1.0F);
         return true;
     }
@@ -369,7 +404,7 @@ public final class HauntDirector {
         return player.serverLevel().addFreshEntity(monster) ? monster : null;
     }
 
-    private static boolean figure(ServerPlayer player) {
+    private static boolean figure(EventAttempt attempt, ServerPlayer player) {
         ServerLevel level = player.serverLevel();
         RandomSource random = player.getRandom();
         for (int i = 0; i < 24; i++) {
@@ -380,16 +415,16 @@ public final class HauntDirector {
             BlockPos ground = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column);
             Vec3 pos = Vec3.atBottomCenterOf(ground);
             if (Math.abs(ground.getY() - player.getY()) > 14 || !level.getFluidState(ground.below()).isEmpty()) continue;
-            if (Sight.spotObserved(level, pos) || !Sight.clear(level, player.getEyePosition(), pos.add(0, 2, 0))) continue;
+            if (attempt.observed(pos) || !Sight.clear(level, player.getEyePosition(), pos.add(0, 2, 0))) continue;
             return spawn(player, ModRegistry.TENANT.get(), pos, player.position(), Action.STAND) != null;
         }
-        return false;
+        return attempt.fail("no_open");
     }
 
     /** One or several of them, each next to its own tree. They leave one by one when you look at them. */
-    private static boolean watchTrees(ServerPlayer player, @Nullable HomeLayout layout, int count) {
+    private static boolean watchTrees(EventAttempt attempt, ServerPlayer player, @Nullable HomeLayout layout, int count) {
         ServerLevel level = player.serverLevel();
-        List<Vec3> spots = treeSpots(player, layout);
+        List<Vec3> spots = treeSpots(attempt, player, layout);
         List<EntityType<? extends HauntEntity>> types = new ArrayList<>(List.of(ModRegistry.TENANT.get(), ModRegistry.BENT.get(), ModRegistry.KNOCKER.get(), ModRegistry.RIPPER.get(), ModRegistry.MAULER.get(), ModRegistry.SNATCHER.get()));
         Collections.shuffle(types, new Random(player.getRandom().nextLong()));
         List<Vec3> chosen = new ArrayList<>();
@@ -406,7 +441,7 @@ public final class HauntDirector {
             }
         }
         // One of them alone is a different event.
-        if (chosen.size() < Math.min(count, 2)) return false;
+        if (chosen.size() < Math.min(count, 2)) return attempt.fail("no_trees");
         for (int i = 0; i < chosen.size(); i++) {
             HauntEntity monster = spawn(player, who.get(i), chosen.get(i), player.position(), Action.STAND);
             if (monster != null) monster.linger();
@@ -418,7 +453,7 @@ public final class HauntDirector {
     }
 
     /** Free places next to tree trunks that nobody is looking at. */
-    private static List<Vec3> treeSpots(ServerPlayer player, @Nullable HomeLayout layout) {
+    private static List<Vec3> treeSpots(EventAttempt attempt, ServerPlayer player, @Nullable HomeLayout layout) {
         ServerLevel level = player.serverLevel();
         RandomSource random = player.getRandom();
         List<Vec3> spots = new ArrayList<>();
@@ -432,7 +467,7 @@ public final class HauntDirector {
             if (Direction.Plane.HORIZONTAL.stream().noneMatch(side -> isTrunk(level, ground.relative(side)))) continue;
             if (!level.getBlockState(ground).getCollisionShape(level, ground).isEmpty() || !level.getBlockState(ground.above()).getCollisionShape(level, ground.above()).isEmpty()) continue;
             Vec3 pos = Vec3.atBottomCenterOf(ground);
-            if ((layout != null && layout.contains(ground)) || spots.contains(pos) || Sight.spotObserved(level, pos)) continue;
+            if ((layout != null && layout.contains(ground)) || spots.contains(pos) || attempt.observed(pos)) continue;
             spots.add(pos);
         }
         return spots;
@@ -461,41 +496,44 @@ public final class HauntDirector {
         return null;
     }
 
-    private static boolean watchWindow(ServerPlayer player, @Nullable HomeLayout layout, boolean thenAttack) {
-        if (layout == null || !layout.contains(player.blockPosition())) return false;
+    private static boolean watchWindow(EventAttempt attempt, ServerPlayer player, @Nullable HomeLayout layout, boolean thenAttack) {
+        if (layout == null) return noLayout(attempt, player);
+        if (!layout.contains(player.blockPosition())) return attempt.fail("not_inside");
         ServerLevel level = player.serverLevel();
         List<WindowSpot> windows = new ArrayList<>(layout.windows().stream()
                 .filter(w -> w.reachableFromGround() && w.center().closerThan(player.blockPosition(), 18)).toList());
         windows.sort(Comparator.comparingDouble(w -> w.center().distSqr(player.blockPosition()) * (0.6 + player.getRandom().nextDouble())));
         for (WindowSpot window : windows) {
             Vec3 pos = leanSpot(level, window.center(), window.out(), window.stand().getY());
-            if (pos == null || Sight.spotObserved(level, pos)) continue;
+            if (pos == null || attempt.observed(pos)) continue;
             TenantEntity tenant = spawn(player, ModRegistry.TENANT.get(), pos, player.position(), Action.GLASS);
             if (tenant == null) return false;
             tenant.setWindow(window, thenAttack);
             return true;
         }
-        return false;
+        return attempt.fail("no_window");
     }
 
-    private static boolean watchUpper(ServerPlayer player, @Nullable HomeLayout layout) {
-        if (layout == null || !layout.contains(player.blockPosition())) return false;
+    private static boolean watchUpper(EventAttempt attempt, ServerPlayer player, @Nullable HomeLayout layout) {
+        if (layout == null) return noLayout(attempt, player);
+        if (!layout.contains(player.blockPosition())) return attempt.fail("not_inside");
         ServerLevel level = player.serverLevel();
         for (WindowSpot window : layout.windows()) {
             if (window.reachableFromGround() || !window.center().closerThan(player.blockPosition(), 16)) continue;
             Vec3 pos = Vec3.atBottomCenterOf(window.outsideCell()).add(Vec3.atLowerCornerOf(window.out().getNormal()).scale(0.1));
-            if (Sight.spotObserved(level, pos)) continue;
+            if (attempt.observed(pos)) continue;
             BentEntity bent = spawn(player, ModRegistry.BENT.get(), pos, Vec3.atCenterOf(window.inside()), Action.CLING);
             if (bent == null) return false;
             bent.setNoGravity(true);
             bent.setWindow(window, false);
             return true;
         }
-        return false;
+        return attempt.fail("no_upper");
     }
 
-    private static boolean watchFromInside(ServerPlayer player, @Nullable HomeLayout layout) {
-        if (layout == null || layout.contains(player.blockPosition())) return false;
+    private static boolean watchFromInside(EventAttempt attempt, ServerPlayer player, @Nullable HomeLayout layout) {
+        if (layout == null) return noLayout(attempt, player);
+        if (layout.contains(player.blockPosition())) return attempt.fail("not_outside");
         ServerLevel level = player.serverLevel();
         for (WindowSpot window : layout.windows()) {
             Vec3 inside = Vec3.atBottomCenterOf(window.inside());
@@ -505,13 +543,13 @@ public final class HauntDirector {
             if (player.position().subtract(inside).dot(Vec3.atLowerCornerOf(window.out().getNormal())) < 4) continue;
             BlockPos floor = HomeScanner.floorBelow(level, window.inside());
             Vec3 pos = window.center().getY() - floor.getY() > 2 ? null : leanSpot(level, window.center(), window.out().getOpposite(), floor.getY());
-            if (pos == null || Sight.spotObserved(level, pos)) continue;
+            if (pos == null || attempt.observed(pos)) continue;
             TenantEntity tenant = spawn(player, ModRegistry.TENANT.get(), pos, player.position(), Action.GLASS);
             if (tenant == null) return false;
             tenant.setInsideHome(window);
             return true;
         }
-        return false;
+        return attempt.fail("no_inside_window");
     }
 
     /** An arm's length from the door if there is ground, otherwise right in front of it. */
@@ -524,13 +562,14 @@ public final class HauntDirector {
         return ground && space ? new Vec3(far.x, feet.getY(), far.z) : Vec3.atBottomCenterOf(door.stand());
     }
 
-    private static boolean knock(ServerPlayer player, PlayerHaunt haunt, @Nullable HomeLayout layout, boolean breakIn) {
+    private static boolean knock(EventAttempt attempt, ServerPlayer player, PlayerHaunt haunt, @Nullable HomeLayout layout, boolean breakIn) {
         HomeCandidate home = haunt.home();
-        if (layout == null || home == null || !layout.contains(player.blockPosition())) return false;
+        if (layout == null || home == null) return noLayout(attempt, player);
+        if (!layout.contains(player.blockPosition())) return attempt.fail("not_inside");
         ServerLevel level = player.serverLevel();
         // The door you use most often.
         DoorSpot door = layout.doors().stream().max(Comparator.comparingInt(d -> home.doorUses.getOrDefault(d.pos(), 0))).orElse(null);
-        if (door == null || !door.pos().closerThan(player.blockPosition(), 28)) return false;
+        if (door == null || !door.pos().closerThan(player.blockPosition(), 28)) return attempt.fail("no_door");
         Vec3 pos = knockSpot(level, door);
         if (haunt.phase() <= 2 && !breakIn) {
             // Early on there is nobody behind the door. That comes later.
@@ -538,41 +577,68 @@ public final class HauntDirector {
             level.playSound(null, sound.x, sound.y, sound.z, ModRegistry.KNOCK_SOFT.get(), SoundSource.HOSTILE, 1.5F, 1.0F);
             return true;
         }
-        if (Sight.spotObserved(level, pos)) return false;
+        if (attempt.observed(pos)) return attempt.fail("no_door");
         KnockerEntity knocker = spawn(player, ModRegistry.KNOCKER.get(), pos, Vec3.atCenterOf(door.pos()), Action.KNOCK);
         if (knocker == null) return false;
         knocker.setDoor(door, breakIn);
         return true;
     }
 
-    private static boolean huntFromDark(ServerPlayer player, EntityType<? extends HauntEntity> type) {
-        double from = type == ModRegistry.MAULER.get() ? MAULER_DISTANCE : 18;
+    /** On foot out of the dark: through the cave if the player is in one, otherwise over the land. */
+    private static boolean huntFromDark(EventAttempt attempt, ServerPlayer player, EntityType<? extends HauntEntity> type) {
+        boolean deep = CaveSpots.isDeep(player.level(), player.blockPosition());
+        // The Mauler needs room for its long run.
+        boolean fits = deep && type != ModRegistry.MAULER.get();
+        if (fits && inCave(player, haunt(player))) return huntFromCave(attempt, player, type) || huntFromLand(attempt, player, type, true);
+        return huntFromLand(attempt, player, type, deep) || fits && huntFromCave(attempt, player, type);
+    }
+
+    private static boolean huntFromCave(EventAttempt attempt, ServerPlayer player, EntityType<? extends HauntEntity> type) {
+        HomeLayout layout = haunt(player).layout;
+        List<BlockPos> spots = CaveSpots.find(player.level(), player.blockPosition(), DARK_DISTANCE, DARK_DISTANCE + DARK_SPREAD);
+        Collections.shuffle(spots, new Random(player.getRandom().nextLong()));
+        for (BlockPos spot : spots) {
+            if (layout != null && layout.contains(spot)) continue;
+            Vec3 pos = Vec3.atBottomCenterOf(spot);
+            if (!attempt.observed(pos)) return startHunt(attempt, player, type, pos);
+        }
+        return attempt.fail("no_cave", (int) DARK_DISTANCE, (int) (DARK_DISTANCE + DARK_SPREAD));
+    }
+
+    private static boolean huntFromLand(EventAttempt attempt, ServerPlayer player, EntityType<? extends HauntEntity> type, boolean deep) {
+        double from = type == ModRegistry.MAULER.get() ? MAULER_DISTANCE : DARK_DISTANCE;
         ServerLevel level = player.serverLevel();
+        // The heightmap there is the bedrock roof.
+        if (level.dimensionType().hasCeiling()) return attempt.fail(deep && type != ModRegistry.MAULER.get() ? "no_cave" : "ceiling", (int) from, (int) (from + DARK_SPREAD));
         RandomSource random = player.getRandom();
+        boolean digs = type == ModRegistry.RIPPER.get() || type == ModRegistry.MAULER.get();
+        int maxDepth = digs ? DIGGER_MAX_DEPTH : CaveSpots.DEEP;
         for (int i = 0; i < 40; i++) {
             double angle = random.nextDouble() * Math.PI * 2;
-            double distance = from + random.nextDouble() * 12;
+            double distance = from + random.nextDouble() * DARK_SPREAD;
             BlockPos column = BlockPos.containing(player.getX() + Math.cos(angle) * distance, player.getY(), player.getZ() + Math.sin(angle) * distance);
             if (!level.isLoaded(column)) continue;
-            BlockPos surface = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column);
-            boolean digs = type == ModRegistry.RIPPER.get() || type == ModRegistry.MAULER.get();
-            int maxDepth = digs ? DIGGER_MAX_DEPTH : 10;
-            BlockPos ground = level.canSeeSky(player.blockPosition()) || Math.abs(surface.getY() - player.getY()) < maxDepth ? surface : null;
-            if (ground == null || !level.getFluidState(ground.below()).isEmpty()) continue;
+            BlockPos ground = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column);
+            if (!level.canSeeSky(player.blockPosition()) && Math.abs(ground.getY() - player.getY()) >= maxDepth) continue;
+            if (!level.getFluidState(ground.below()).isEmpty()) continue;
             Vec3 pos = Vec3.atBottomCenterOf(ground);
-            if (Sight.spotObserved(level, pos)) continue;
-            HauntEntity monster = spawn(player, type, pos, player.position(), Action.HUNT);
-            if (monster == null) return false;
-            boolean howls = type == ModRegistry.MAULER.get();
-            whisperTo(player, arrivalSound(type), pos.add(0, 1, 0), howls ? 8.0F : 2.0F, howls ? 1.0F : 0.7F);
-            return true;
+            if (!attempt.observed(pos)) return startHunt(attempt, player, type, pos);
         }
-        return false;
+        return attempt.fail(!deep ? "no_ground" : type == ModRegistry.MAULER.get() ? "too_deep" : "no_cave", (int) from, (int) (from + DARK_SPREAD));
+    }
+
+    private static boolean startHunt(EventAttempt attempt, ServerPlayer player, EntityType<? extends HauntEntity> type, Vec3 pos) {
+        if (spawn(player, type, pos, player.position(), Action.HUNT) == null) return attempt.fail("spawn");
+        boolean howls = type == ModRegistry.MAULER.get();
+        whisperTo(player, arrivalSound(type), pos.add(0, 1, 0), howls ? 8.0F : 2.0F, howls ? 1.0F : 0.7F);
+        return true;
     }
 
     /** Behind the player, on land that is about as high as theirs. */
-    private static boolean gallows(ServerPlayer player, double from, Action action) {
+    private static boolean gallows(EventAttempt attempt, ServerPlayer player, double from, Action action) {
         ServerLevel level = player.serverLevel();
+        // The heightmap there is the bedrock roof.
+        if (level.dimensionType().hasCeiling()) return attempt.fail("ceiling");
         RandomSource random = player.getRandom();
         for (int i = 0; i < 60; i++) {
             double angle = random.nextDouble() * Math.PI * 2;
@@ -583,13 +649,13 @@ public final class HauntDirector {
             if (pos.y - player.getY() > 35 || player.getY() - pos.y > DIGGER_MAX_DEPTH) continue;
             // It is visible above the trees, so the ground alone says nothing.
             boolean observed = false;
-            for (int height = 0; height <= 48 && !observed; height += 12) observed = Sight.spotObserved(level, pos.add(0, height, 0));
+            for (int height = 0; height <= 48 && !observed; height += 12) observed = attempt.observed(pos.add(0, height, 0));
             if (observed) continue;
             if (spawn(player, ModRegistry.GALLOWS.get(), pos, player.position(), action) == null) return false;
             if (action == Action.HUNT) whisperTo(player, ModRegistry.GALLOWS_CALL.get(), pos.add(0, 33, 0), 9, 0.8F);
             return true;
         }
-        return false;
+        return attempt.fail(CaveSpots.isDeep(level, player.blockPosition()) ? "too_deep" : "no_ground", (int) from, (int) from + 14);
     }
 
     private static SoundEvent arrivalSound(EntityType<?> type) {

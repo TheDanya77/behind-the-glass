@@ -2,6 +2,7 @@ package dev.danya.behindtheglass.haunt;
 
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import dev.danya.behindtheglass.entity.HauntEntity;
 import dev.danya.behindtheglass.home.DoorSpot;
 import dev.danya.behindtheglass.home.HomeCandidate;
@@ -11,6 +12,8 @@ import java.util.List;
 import java.util.Locale;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.commands.arguments.selector.EntitySelector;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -18,7 +21,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
-/** /behindtheglass home | debug | phase | event | wake | clear. For testing; needs cheats. */
+/** /behindtheglass home | debug | phase | event | player_event | wake | clear. For testing; needs cheats. */
 public final class HauntCommands {
     public static void register(RegisterCommandsEvent event) {
         LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal("behindtheglass").requires(source -> source.hasPermission(2));
@@ -38,17 +41,30 @@ public final class HauntCommands {
                 .then(Commands.argument("phase", IntegerArgumentType.integer(0, 4))
                         .executes(ctx -> phase(ctx.getSource(), ctx.getSource().getPlayerOrException(), IntegerArgumentType.getInteger(ctx, "phase")))));
         LiteralArgumentBuilder<CommandSourceStack> events = Commands.literal("event");
+        RequiredArgumentBuilder<CommandSourceStack, EntitySelector> target = Commands.argument("player", EntityArgument.player());
         for (HauntEvent type : HauntEvent.values()) {
-            events.then(Commands.literal(type.name().toLowerCase(Locale.ROOT)).executes(ctx -> {
-                ServerPlayer player = ctx.getSource().getPlayerOrException();
-                HauntDirector.rescan(player, HauntDirector.haunt(player));
-                boolean done = HauntDirector.run(player, type);
-                ctx.getSource().sendSuccess(() -> Component.translatable(done ? "commands.behindtheglass.event.ok" : "commands.behindtheglass.event.fail"), false);
-                return done ? 1 : 0;
-            }));
+            String name = type.name().toLowerCase(Locale.ROOT);
+            events.then(Commands.literal(name).executes(ctx -> event(ctx.getSource(), ctx.getSource().getPlayerOrException(), type)));
+            target.then(Commands.literal(name).executes(ctx -> event(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"), type)));
         }
         root.then(events);
+        root.then(Commands.literal("player_event").then(target));
         event.getDispatcher().register(root);
+    }
+
+    private static int event(CommandSourceStack source, ServerPlayer player, HauntEvent type) {
+        Component problem = HauntDirector.runByCommand(player, type);
+        if (problem != null) {
+            source.sendFailure(problem);
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("commands.behindtheglass.event.ok", player.getScoreboardName()), false);
+        if (type.isHunt()) {
+            // It did appear, but these two make it look as if nothing happened.
+            if (player.isCreative() || player.isSpectator()) source.sendSuccess(() -> Component.translatable("commands.behindtheglass.event.note.mode", player.getScoreboardName()), false);
+            if (player.level().isDay()) source.sendSuccess(() -> Component.translatable("commands.behindtheglass.event.note.day"), false);
+        }
+        return 1;
     }
 
     private static int phase(CommandSourceStack source, ServerPlayer player, int phase) {

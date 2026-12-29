@@ -10,6 +10,7 @@ import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 
 /** Line-of-sight tests that see through glass. Vanilla hasLineOfSight() treats a window as a wall. */
 public final class Sight {
@@ -70,11 +71,18 @@ public final class Sight {
 
     /** True if some player would notice an entity popping into existence here. */
     public static boolean spotObserved(Level level, Vec3 feet) {
+        return spotObserver(level, feet, null) != null;
+    }
+
+    /** Who would notice it. With a player given, the others do not count. */
+    @Nullable
+    public static Player spotObserver(Level level, Vec3 feet, @Nullable Player only) {
         for (Player player : level.players()) {
+            if (only != null && player != only) continue;
             if (player.isSleeping() || player.isSpectator()) continue;
-            if (canSeePoint(player, feet.add(0, 1.7, 0), 0.25, SPAWN_RANGE) || canSeePoint(player, feet.add(0, 0.4, 0), 0.25, SPAWN_RANGE)) return true;
+            if (canSeePoint(player, feet.add(0, 1.7, 0), 0.25, SPAWN_RANGE) || canSeePoint(player, feet.add(0, 0.4, 0), 0.25, SPAWN_RANGE)) return player;
         }
-        return false;
+        return null;
     }
 
     private Sight() {}

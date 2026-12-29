@@ -54,6 +54,8 @@ Paths are relative to `src/main/java/dev/danya/behindtheglass/`.
 | `entity/SnatcherEntity` | Ordinary hunter on foot that sometimes flies: `WINDUP`, `CHARGE` (swoop), `LIFT`, then it drops the player. `FLEE` when almost dead |
 | `entity/Grip` | For monsters that carry a player as a passenger (`Grip.Holder`): blocks dismounting, lets go on logout, counts the presses of the sneak key |
 | `item/HunterSword`, `item/DiaryItem` | Swords with double damage against `HauntEntity` and one power each. The diary opens `client/DiaryScreen`, its pages are in the language files (`book.behindtheglass.<volume>.<page>`, at most 14 lines of about 20 letters) |
+| `util/CaveSpots` | Dark places in a cave from which a monster can walk to the player |
+| `haunt/EventAttempt` | One try to start an event: who would see it, and the reason for the command if it fails |
 | `util/Sight` | Line of sight that goes through glass |
 | `net/` | `ScarePayload`, `DreadPayload` (server to client) |
 | `client/ScareClient` | Camera grab, shake, FOV, fog, heartbeat |
@@ -80,7 +82,8 @@ The author wants a new `mod_version` in `gradle.properties` with **every** chang
 
 - **Enum order matters.** `Action.isHunting()` and `HauntEvent.isHunt()` compare ordinals. Watching actions go before `HUNT`, normal events before `HUNT_TENANT`.
 - **Use `Sight`, not `hasLineOfSight()`.** Vanilla treats glass as a wall.
-- **Monsters must not appear while a player is looking.** Check `Sight.spotObserved()` before every spawn. The bedside visitor is the only exception.
+- **Monsters must not appear while a player is looking.** Check `attempt.observed()` (in `HauntDirector`) or `Sight.spotObserved()` before every spawn. Exceptions: the bedside visitor, and hunts started by a command, which only avoid the eyes of the victim.
+- **Heightmaps know nothing about caves.** Under the ground use `CaveSpots`, and in dimensions with a ceiling the heightmap is the bedrock roof.
 - **Leave with `vanish()`**, not `discard()`, so the exit is hidden or animated.
 - **Hitboxes stay at 0.6 wide and under 2 blocks high.** An open door leaves a gap that is off centre, and anything wider than 0.62 gets stuck on the panel. The models are bigger: they stoop (`HauntEntity.underLowCeiling()`), and `getPickRadius()` makes them easier to hit.
 - **The Knocker stops `ARM_REACH` in front of a closed door.** Its head is almost a block in front of its feet, so closer means through the wood.
@@ -105,7 +108,7 @@ The author wants a new `mod_version` in `gradle.properties` with **every** chang
 
 - **Sound:** `make_sounds.py` (add name prefixes at the end of the command to write only those sounds), `ModRegistry`, `sounds.json`, a subtitle in both language files.
 - **Item:** `build_items.py`, `ModRegistry` (also the creative tab), language files.
-- **Event:** `HauntEvent`, a case in `HauntDirector.run()`, a weight in `pick()`. The debug command appears automatically.
+- **Event:** `HauntEvent`, a case in `HauntDirector.run()`, a weight in `pick()`. The debug commands appear automatically. Return `attempt.fail("key")` when it is not possible, and add `commands.behindtheglass.event.fail.key` to both language files.
 - **Monster:** `spec.py`, a palette in `build_models.py`, an entity and a model class, `ModRegistry`, `BehindTheGlassClient`, egg model, language files.
 - **Text:** always both `en_us.json` and `uk_ua.json`.
 
@@ -123,7 +126,8 @@ Use a new world with cheats, survival mode, night. Monsters do not attack in cre
 6. Near a forest, `event watch_trees_group`: up to four of them next to trees behind you. They leave one by one when you look at them.
 7. Stand in deep water, dive, and sit in a boat: `event hunt_*` reaches you, and the Tenant and the Knocker lie flat while they swim.
 8. During a hunt, `/time set day`: they walk north and disappear, and the Gallows collapses and crumbles.
-9. Join a dedicated server with two players: no crash on start, private sounds reach only one player.
+9. In a cave deeper than 10 blocks, `event hunt_tenant`: it comes out of the dark, not through the wall. Try `player_event <friend> hunt_bent` too.
+10. Join a dedicated server with two players: no crash on start, private sounds reach only one player.
 
 ## Style
 
