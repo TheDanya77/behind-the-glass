@@ -575,7 +575,7 @@ public final class HauntDirector {
     }
 
     /** Logs with leaves on top. A log cabin is not a tree. */
-    private static boolean isTrunk(ServerLevel level, BlockPos pos) {
+    public static boolean isTrunk(ServerLevel level, BlockPos pos) {
         if (!level.getBlockState(pos).is(BlockTags.LOGS)) return false;
         BlockPos.MutableBlockPos top = pos.mutable();
         for (int i = 0; i < 32 && level.getBlockState(top).is(BlockTags.LOGS); i++) top.move(Direction.UP);

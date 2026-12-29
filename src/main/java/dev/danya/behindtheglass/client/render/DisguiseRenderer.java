@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidArmorModel;
+import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
@@ -44,6 +45,13 @@ final class DisguiseRenderer extends LivingEntityRenderer<MimicEntity, DisguiseM
         this.addLayer(new ItemInHandLayer<>(this, context.getItemInHandRenderer()));
         this.addLayer(new CustomHeadLayer<>(this, context.getModelSet(), context.getItemInHandRenderer()));
         this.addLayer(new WrongFace(this));
+    }
+
+    @Override
+    public void render(MimicEntity entity, float yaw, float partialTick, PoseStack stack, MultiBufferSource buffers, int light) {
+        this.model.crouching = entity.isCrouching();
+        this.model.rightArmPose = entity.getMainHandItem().isEmpty() ? HumanoidModel.ArmPose.EMPTY : HumanoidModel.ArmPose.ITEM;
+        super.render(entity, yaw, partialTick, stack, buffers, light);
     }
 
     static PlayerSkin skin(MimicEntity entity) {

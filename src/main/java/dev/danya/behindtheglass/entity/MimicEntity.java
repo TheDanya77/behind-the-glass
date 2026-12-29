@@ -14,12 +14,11 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.control.BodyRotationControl;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -55,14 +54,13 @@ public class MimicEntity extends TenantEntity {
     private static final int WORDS_DELAY = 180;
     private static final int MAX_WAIT = 2400;
     private static final double LOST_DISTANCE = 80;
-    private static final int HIT_TICKS = 5;
-    private static final int HITS_PER_LOG = 8;
+    private static final int GREETING_TICKS = 34;
+    private static final int GREETING_DELAY = 14;
     private static final int RAGE = 120;
 
-    /** The log it pretends to chop. */
-    @Nullable private BlockPos trunk;
-    private int hits;
-    private int pause = 40;
+    @Nullable private FakePlayerWork work;
+    private int greeting;
+    private boolean sawBow;
     private int words;
     private int nextWords = 60;
 
@@ -79,7 +77,7 @@ public class MimicEntity extends TenantEntity {
 
     /** Skin, name, armour and the thing in the hand, as they are right now. */
     public void disguise(ServerPlayer friend, @Nullable BlockPos trunk) {
-        this.trunk = trunk;
+        this.work = new FakePlayerWork(this, trunk);
         this.entityData.set(FRIEND, Optional.of(friend.getUUID()));
         this.entityData.set(DISGUISED, true);
         this.setCustomName(friend.getDisplayName().copy());
@@ -112,7 +110,6 @@ public class MimicEntity extends TenantEntity {
             super.tickWatch();
             return;
         }
-        this.stopMoving();
         ServerPlayer victim = this.victim();
         Player near = this.level().getNearestPlayer(this.getX(), this.getY(), this.getZ(), LOST_DISTANCE, player -> player instanceof Player other && canHunt(other));
         if (near instanceof ServerPlayer player && this.distanceTo(player) < REVEAL_DISTANCE && Sight.clear(this.level(), this.getEyePosition(), player.getEyePosition())) {
@@ -123,30 +120,41 @@ public class MimicEntity extends TenantEntity {
             this.discard();
             return;
         }
-        // Never looks back, whatever happens behind it.
+        if (near != null) this.greet(near);
+        boolean busy = near != null && victim != null && this.greeting <= 0 && this.distanceTo(near) > LISTEN_DISTANCE && this.work != null;
+        if (busy) this.work.tick(victim);
+        else if (this.work != null) this.work.interrupt();
+        if (near != null && victim != null) this.talk(near, victim);
+        if (busy && this.work.isWalking()) {
+            Vec3 way = this.getEyePosition().add(Vec3.directionFromRotation(4, this.getYRot()).scale(4));
+            this.getLookControl().setLookAt(way.x, way.y, way.z, 10, 10);
+            return;
+        }
+        this.stopMoving();
+        if (busy) return;
+        // It turns its back on whoever comes, and never looks at them.
+        if (near != null) {
+            Vec3 away = this.position().subtract(near.position());
+            this.setYRot(Mth.approachDegrees(this.getYRot(), (float) (Mth.atan2(away.z, away.x) * Mth.RAD_TO_DEG) - 90, 6));
+        }
         Vec3 ahead = Vec3.directionFromRotation(6, this.getYRot() + Mth.sin(this.life * 0.03F) * 9);
         Vec3 look = this.getEyePosition().add(ahead.scale(4));
         this.getLookControl().setLookAt(look.x, look.y, look.z, 4, 4);
-        if (near == null || victim == null) return;
-        double distance = this.distanceTo(near);
-        if (distance > LISTEN_DISTANCE) this.work();
-        if (distance < SPEAK_DISTANCE && this.words < MAX_WORDS && this.life >= this.nextWords) {
+    }
+
+    private void talk(Player near, ServerPlayer victim) {
+        if (this.distanceTo(near) < SPEAK_DISTANCE && this.words < MAX_WORDS && this.life >= this.nextWords) {
             this.nextWords = this.life + WORDS_DELAY;
             if (HauntDirector.speakAs(this.getFriend(), victim, this.getEyePosition())) this.words++;
         }
     }
 
-    /** Everybody knows this sound, and it tells where to go. */
-    private void work() {
-        if (this.trunk == null || --this.pause > 0) return;
-        this.pause = HIT_TICKS;
-        this.hits++;
-        boolean breaks = this.hits % HITS_PER_LOG == 0;
-        SoundType sound = this.level().getBlockState(this.trunk).getSoundType();
-        this.swing(InteractionHand.MAIN_HAND);
-        Vec3 pos = Vec3.atCenterOf(this.trunk);
-        this.level().playSound(null, pos.x, pos.y, pos.z, breaks ? sound.getBreakSound() : sound.getHitSound(), SoundSource.BLOCKS, 1.8F, sound.getPitch() * (breaks ? 0.8F : 0.5F));
-        if (breaks) this.pause = 24 + this.random.nextInt(40);
+    /** Two quick bows, the way players say hello. It answers, but it does not turn around. */
+    private void greet(Player near) {
+        if (near.isCrouching() && !this.sawBow && this.greeting <= 0 && this.distanceTo(near) < SPEAK_DISTANCE) this.greeting = GREETING_TICKS;
+        this.sawBow = near.isCrouching();
+        if (this.greeting > 0) this.greeting--;
+        this.setPose(this.greeting > 0 && this.greeting < GREETING_TICKS - GREETING_DELAY && this.greeting / 5 % 2 == 1 ? Pose.CROUCHING : Pose.STANDING);
     }
 
     // ------------------------------------------------------------------ the transformation
@@ -154,6 +162,8 @@ public class MimicEntity extends TenantEntity {
     private void reveal(ServerPlayer player) {
         this.setVictim(player);
         this.getNavigation().stop();
+        this.setPose(Pose.STANDING);
+        if (this.work != null) this.work.end();
         this.setAction(Action.TRANSFORM);
         HauntDirector.haunt(player).calmDown();
         this.playSound(ModRegistry.TRANSFORM.get(), 1.8F, 1.0F);
@@ -189,6 +199,12 @@ public class MimicEntity extends TenantEntity {
         for (EquipmentSlot slot : EquipmentSlot.values()) this.setItemSlot(slot, ItemStack.EMPTY);
         this.enrage(RAGE);
         this.startHunt();
+    }
+
+    @Override
+    public void remove(RemovalReason reason) {
+        if (!this.level().isClientSide() && this.work != null) this.work.end();
+        super.remove(reason);
     }
 
     @Override
