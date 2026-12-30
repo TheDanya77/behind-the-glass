@@ -193,5 +193,16 @@
   "book.behindtheglass.5.1": "День 30.\n\nНа пагорбі стоїть дерево, якого раніше не було. П'ятдесят блоків заввишки. У нього шість стовбурів.\n\nВранці воно було ближче.",
   "book.behindtheglass.5.2": "День 41.\n\nМені більше не хочеться їсти. Я не сплю. Руки стали довгі, дістаю до лампи просто з ліжка.\n\nВони більше не стукають.",
   "book.behindtheglass.5.3": "День ?\n\nЯ завмираю, коли на мене дивляться. Не знаю чому. Так легше.\n\nДім порожній. Я зазираю у вікно, але мене там немає.",
-  "book.behindtheglass.5.4": "На пагорбі новий дім. Чотири стіни, одні двері. Вікна великі.\n\nХтось сидить усередині й читає.\n\nПоки що не підводь очей."
+  "book.behindtheglass.5.4": "На пагорбі новий дім. Чотири стіни, одні двері. Вікна великі.\n\nХтось сидить усередині й читає.\n\nПоки що не підводь очей.",
+
+  "item.behindtheglass.glass_eye": "Скляне око",
+  "block.behindtheglass.eye_altar": "Вівтар Ока",
+  "filled_map.behindtheglass.brothers_house": "Дім братів",
+  "filled_map.behindtheglass.neighbour_house": "Дім сусіда",
+  "filled_map.behindtheglass.forest_camp": "Табір у лісі",
+  "filled_map.behindtheglass.eye_altar": "Порожній пагорб",
+  "message.behindtheglass.map": "Зі щоденника випадає мапа.",
+  "message.behindtheglass.altar.asleep": "Тут око не розплющується.",
+  "message.behindtheglass.altar.open": "Око розплющується.",
+  "message.behindtheglass.altar.day": "Око чекає на ніч."
 }

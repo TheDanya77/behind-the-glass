@@ -147,6 +147,11 @@ public class BentEntity extends HauntEntity {
     }
 
     @Override
+    protected float shyness() {
+        return 0.35F;
+    }
+
+    @Override
     protected double scareDistance() {
         return 1.45;
     }

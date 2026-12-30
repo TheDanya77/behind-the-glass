@@ -107,6 +107,16 @@ public class GallowsEntity extends HauntEntity implements Grip.Holder {
     private static final double WIDE_SCREEN = 0.2;
     private static final int DEBRIS_PER_STEP = 6;
 
+    /** Buried this deep, not even the longest tentacle sticks out. */
+    private static final double RISE_DEPTH = 56;
+    /** The feet wait close together and far below, then break through one after the other. */
+    private static final double BURIED_FEET = 32;
+    private static final double BURIED_RADIUS = 5;
+    /** So many legs have to stand before it can pull itself up. */
+    private static final int RISE_LEGS = 4;
+    /** How far the first heave gets it, and how much of the time that takes. */
+    private static final double FIRST_HEAVE = 0.42;
+
     /** Dying: screams at the sky, the legs give way, it hits the ground and crumbles. */
     private static final int BUCKLE_TICK = 50;
     private static final int COLLAPSE_TICK = 70;
@@ -172,6 +182,12 @@ public class GallowsEntity extends HauntEntity implements Grip.Holder {
     private boolean releasing;
     private final Grip grip = new Grip();
     private int dyingTicks;
+    private int rising;
+    private final int[] breakOut = new int[LEGS];
+    private int heaveFrom;
+    private int heaveTicks;
+    private double riseGround;
+    private boolean uprooted;
     /** Height of its feet when it started to die. */
     private double dyingFrom;
 
@@ -237,6 +253,7 @@ public class GallowsEntity extends HauntEntity implements Grip.Holder {
         this.placeParts();
         this.tremor *= 0.86F;
         if (this.level().isClientSide() && this.getAction() == Action.DIE) this.dyingEffects();
+        if (this.level().isClientSide() && this.getAction() == Action.RISE) this.risingEffects();
     }
 
     private void placeParts() {
@@ -581,6 +598,11 @@ public class GallowsEntity extends HauntEntity implements Grip.Holder {
 
     @Override
     protected void tickHunt() {
+        if (this.getAction() == Action.RISE) {
+            // Its height does not follow its feet yet.
+            this.tickRise();
+            return;
+        }
         this.carry();
         if (this.cooldown > 0) this.cooldown--;
         switch (this.getAction()) {
@@ -588,6 +610,92 @@ public class GallowsEntity extends HauntEntity implements Grip.Holder {
             case LIFT -> this.tickLift();
             case EAT -> this.tickEat();
             default -> this.tickStalk();
+        }
+    }
+
+    /** Comes out of the ground instead of appearing. Nobody has to look away for it. */
+    public static boolean rise(ServerPlayer victim, Vec3 ground) {
+        GallowsEntity giant = ModRegistry.GALLOWS.get().create(victim.serverLevel());
+        if (giant == null) return false;
+        giant.moveTo(ground.x, ground.y - RISE_DEPTH, ground.z, victim.getRandom().nextFloat() * 360, 0);
+        giant.setVictim(victim);
+        giant.riseGround = ground.y;
+        giant.planRise();
+        giant.setAction(Action.RISE);
+        return victim.serverLevel().addFreshEntity(giant);
+    }
+
+    /** Never the same twice: how long the ground trembles, how fast the legs follow, and where it stops to listen. */
+    private void planRise() {
+        int time = 15 + this.random.nextInt(75);
+        int listens = this.random.nextInt(LEGS + 2);
+        for (int i = 0; i < LEGS; i++) {
+            this.breakOut[LEG_ORDER[i]] = time;
+            if (i == RISE_LEGS - 1) this.heaveFrom = time + 14 + this.random.nextInt(20);
+            time += 7 + this.random.nextInt(17) + (i == listens ? 30 + this.random.nextInt(50) : 0);
+        }
+        this.heaveTicks = 70 + this.random.nextInt(60);
+    }
+
+    private void tickRise() {
+        this.rising++;
+        ServerPlayer target = this.findTarget();
+        if (target != null && this.rising > this.heaveFrom) this.turnTo(target.position(), 1.2F);
+        for (int i = 0; i < LEGS; i++) {
+            if (this.rising == 1) {
+                Vec3 side = Vec3.directionFromRotation(0, this.getYRot() + LEG_ANGLES[i]).scale(BURIED_RADIUS);
+                this.setFoot(i, new Vec3(this.getX() + side.x, this.riseGround - BURIED_FEET, this.getZ() + side.z));
+            } else if (this.rising == this.breakOut[i]) {
+                this.setFoot(i, this.home(i, 0));
+                this.level().playSound(null, this.getX(), this.riseGround, this.getZ(), ModRegistry.BONE_CRACK.get(), SoundSource.HOSTILE, 5, 0.5F);
+            }
+        }
+        if (this.rising < this.heaveFrom) {
+            // Something moves down there.
+            if (this.rising % 23 == 5) this.level().playSound(null, this.getX(), this.riseGround, this.getZ(), ModRegistry.GALLOWS_STEP.get(), SoundSource.HOSTILE, 3.5F, 0.45F);
+            return;
+        }
+        int time = this.rising - this.heaveFrom;
+        double t = Mth.clamp((double) time / this.heaveTicks, 0, 1);
+        double up = t < 0.5 ? FIRST_HEAVE * soft(t / 0.5) : FIRST_HEAVE + (1 - FIRST_HEAVE) * soft((t - 0.5) / 0.5);
+        this.setPos(this.getX(), this.riseGround - RISE_DEPTH * (1 - up), this.getZ());
+        if (time == 0 || time == this.heaveTicks / 2) this.level().playSound(null, this.getX(), this.riseGround, this.getZ(), ModRegistry.GALLOWS_REACH.get(), SoundSource.HOSTILE, 8, 0.5F);
+        if (!this.uprooted && this.getY() + MOUTH_HEIGHT + 6 > this.riseGround) {
+            this.uprooted = true;
+            this.uproot();
+        }
+        if (t < 1 || this.footTicks[LEG_ORDER[LEGS - 1]] < SWING_TICKS || this.rising <= this.breakOut[LEG_ORDER[LEGS - 1]] + 1) return;
+        this.level().playSound(null, this.getX(), this.getY() + MOUTH_HEIGHT, this.getZ(), ModRegistry.GALLOWS_CALL.get(), SoundSource.HOSTILE, 9, 0.8F);
+        this.setAction(Action.HUNT);
+    }
+
+    private static double soft(double t) {
+        return t * t * (3 - 2 * t);
+    }
+
+    /** The trees that stood on top of it. The ground closes behind it. */
+    private void uproot() {
+        if (!this.mayCrush()) return;
+        Set<BlockPos> hit = new HashSet<>();
+        for (int y = 0; y < 16; y++) collect(hit, new Vec3(this.getX(), this.riseGround + y + 0.5, this.getZ()), 6, 0.4);
+        hit.removeIf(pos -> isNatural(this.level().getBlockState(pos)));
+        this.smash(hit, DEBRIS_PER_STEP * 2);
+    }
+
+    /** Client: earth flies as long as the body is on its way through it. */
+    private void risingEffects() {
+        double ground = this.level().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, this.getBlockX(), this.getBlockZ());
+        boolean through = this.getY() + MOUTH_HEIGHT + 6 > ground && this.getY() + 20 < ground;
+        if (!through && this.actionTicks % 4 != 0) return;
+        if (through) this.tremor = Math.max(this.tremor, 0.55F);
+        BlockState state = this.level().getBlockState(BlockPos.containing(this.getX(), ground - 0.5, this.getZ()));
+        for (int i = 0; i < (through ? 45 : 5); i++) {
+            double angle = this.random.nextDouble() * Math.PI * 2;
+            double radius = Math.sqrt(this.random.nextDouble()) * 6.5;
+            double x = this.getX() + Math.cos(angle) * radius;
+            double z = this.getZ() + Math.sin(angle) * radius;
+            if (!state.isAir()) this.level().addParticle(new BlockParticleOption(ParticleTypes.BLOCK, state), true, x, ground + 0.2, z, Math.cos(angle) * 0.3, 0.3 + this.random.nextDouble() * 0.6, Math.sin(angle) * 0.3);
+            if (through && i % 9 == 0) this.level().addParticle(ParticleTypes.CAMPFIRE_COSY_SMOKE, true, x, ground + 0.5, z, Math.cos(angle) * 0.12, 0.05, Math.sin(angle) * 0.12);
         }
     }
 
@@ -849,7 +957,7 @@ public class GallowsEntity extends HauntEntity implements Grip.Holder {
     /** The light does not wait, also not when it is eating or already walking away. */
     @Override
     protected boolean mayLeave() {
-        return this.getAction() != Action.DIE;
+        return this.getAction() != Action.DIE && this.getAction() != Action.RISE;
     }
 
     /** Morning. It cannot hide, and it does not survive the light. */

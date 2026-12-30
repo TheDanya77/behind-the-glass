@@ -33,6 +33,8 @@ public enum Action {
     /** Carries somebody up: the Gallows to its mouth, the Snatcher into the sky. */
     LIFT,
     EAT,
+    /** The Gallows digs itself out of the ground. */
+    RISE,
     /** The Snatcher, almost dead: flies away and does not come back. */
     FLEE,
     /** Crawls through a window. */

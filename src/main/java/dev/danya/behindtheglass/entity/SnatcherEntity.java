@@ -452,6 +452,11 @@ public class SnatcherEntity extends HauntEntity implements Grip.Holder {
     // ------------------------------------------------------------------ numbers
 
     @Override
+    protected float shyness() {
+        return 0.35F;
+    }
+
+    @Override
     protected double scareDistance() {
         return 1.55;
     }

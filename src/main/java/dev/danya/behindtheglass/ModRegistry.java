@@ -9,6 +9,7 @@ import dev.danya.behindtheglass.entity.RipperEntity;
 import dev.danya.behindtheglass.entity.SnatcherEntity;
 import dev.danya.behindtheglass.entity.TenantEntity;
 import dev.danya.behindtheglass.item.DiaryItem;
+import dev.danya.behindtheglass.item.EyeAltarBlock;
 import dev.danya.behindtheglass.item.HunterSword;
 import java.util.List;
 import java.util.stream.IntStream;
@@ -20,9 +21,14 @@ import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Rarity;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.material.MapColor;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.DeferredSpawnEggItem;
 import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
+import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -32,6 +38,7 @@ public final class ModRegistry {
     private static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(Registries.SOUND_EVENT, BehindTheGlass.MOD_ID);
     private static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, BehindTheGlass.MOD_ID);
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(BehindTheGlass.MOD_ID);
+    private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(BehindTheGlass.MOD_ID);
 
     // An open door leaves 13/16 of a block, off centre. Paths go through the middle, so anything wider than
     // 0.62 hangs on the panel. The models are bigger: they stoop, and getPickRadius() makes them easier to hit.
@@ -126,6 +133,12 @@ public final class ModRegistry {
     public static final DeferredItem<Item> WINDOWPANE = ITEMS.register("windowpane", () -> new HunterSword(HunterSword.Power.MARK, 3, -2.4F));
     public static final DeferredItem<Item> ROPECUTTER = ITEMS.register("ropecutter", () -> new HunterSword(HunterSword.Power.FREE, 3, -2.2F));
     public static final DeferredItem<Item> RED_CLAW = ITEMS.register("red_claw", () -> new HunterSword(HunterSword.Power.DRAIN, 6, -2.9F));
+    public static final DeferredItem<Item> GLASS_EYE = ITEMS.registerSimpleItem("glass_eye", new Item.Properties().stacksTo(16).rarity(Rarity.UNCOMMON));
+    public static final DeferredBlock<EyeAltarBlock> EYE_ALTAR = BLOCKS.registerBlock("eye_altar", EyeAltarBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.DEEPSLATE)
+            .strength(4, 1200).requiresCorrectToolForDrops().sound(SoundType.DEEPSLATE).noOcclusion().lightLevel(state -> state.getValue(EyeAltarBlock.EYE) ? 5 : 0));
+    static {
+        ITEMS.registerSimpleBlockItem(EYE_ALTAR);
+    }
     private static final int DIARY_PAGES = 4;
     public static final List<DeferredItem<Item>> DIARIES = IntStream.rangeClosed(1, 5)
             .mapToObj(volume -> ITEMS.<Item>register("diary_" + volume, () -> new DiaryItem(volume, DIARY_PAGES))).toList();
@@ -142,6 +155,8 @@ public final class ModRegistry {
                     out.accept(NIGHT_GLASS.get());
                     out.accept(TORN_PAGE.get());
                     out.accept(MAULER_CLAW.get());
+                    out.accept(GLASS_EYE.get());
+                    out.accept(EYE_ALTAR.get());
                     out.accept(TENANT_EGG.get());
                     out.accept(BENT_EGG.get());
                     out.accept(KNOCKER_EGG.get());
@@ -160,6 +175,7 @@ public final class ModRegistry {
     static void register(IEventBus modBus) {
         ENTITIES.register(modBus);
         SOUNDS.register(modBus);
+        BLOCKS.register(modBus);
         ITEMS.register(modBus);
         TABS.register(modBus);
         modBus.addListener(ModRegistry::attributes);

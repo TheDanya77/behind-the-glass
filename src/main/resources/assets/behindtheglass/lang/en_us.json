@@ -193,5 +193,16 @@
   "book.behindtheglass.5.1": "Day 30.\n\nA tree stands on the hill that was not there before. Fifty blocks high. It has six trunks.\n\nIn the morning it was closer.",
   "book.behindtheglass.5.2": "Day 41.\n\nI am not hungry any more. I do not sleep. My arms have become long, I reach the lamp from my bed.\n\nThey do not knock now.",
   "book.behindtheglass.5.3": "Day ?\n\nI stand still when somebody looks at me. I do not know why. It is easier that way.\n\nThe house is empty. I look in through the window, but I am not there.",
-  "book.behindtheglass.5.4": "There is a new house on the hill. Four walls, one door. The windows are big.\n\nSomebody sits inside and reads.\n\nDo not look up yet."
+  "book.behindtheglass.5.4": "There is a new house on the hill. Four walls, one door. The windows are big.\n\nSomebody sits inside and reads.\n\nDo not look up yet.",
+
+  "item.behindtheglass.glass_eye": "Glass Eye",
+  "block.behindtheglass.eye_altar": "Altar of the Eye",
+  "filled_map.behindtheglass.brothers_house": "The Brothers' House",
+  "filled_map.behindtheglass.neighbour_house": "The Neighbour's House",
+  "filled_map.behindtheglass.forest_camp": "The Camp in the Forest",
+  "filled_map.behindtheglass.eye_altar": "The Empty Hill",
+  "message.behindtheglass.map": "A map falls out of the diary.",
+  "message.behindtheglass.altar.asleep": "The eye stays shut here.",
+  "message.behindtheglass.altar.open": "The eye opens.",
+  "message.behindtheglass.altar.day": "The eye is waiting for the night."
 }

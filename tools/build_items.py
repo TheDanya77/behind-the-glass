@@ -58,12 +58,18 @@ def diary(n):
        ((abs(v)<4.6*(1-(u/7.5)**2))&~(abs(v)<3.2*(1-(u/6)**2)))|(u*u+v*v<3.4)][n-1]
     put(im,s,C('e04030') if n in (4,5) else g); outline(im); return im
 
+def glass_eye():
+    im=new(); r=((X-16)**2+(Y-16)**2)**.5; a=np.arctan2(Y-16,X-16); m=r<11.5; put(im,m,C('1c2c44')+(np.clip(1-r/12,0,1)[...,None])*C('8a9098'),235); put(im,m&(r>10),C('90b8d0'))
+    iris=r<6.2; put(im,iris,C('e0a030')*(.6+.4*(np.sin(a*13)*.5+.5))[...,None]); put(im,(abs(X-16)<1.7-abs(Y-16)*.24)&iris,C('0a0808')); put(im,(X-12)**2+(Y-10)**2<3.5,C('f4faff'))
+    put(im,m&(abs(X-Y*.4-15-np.sin(Y*.9))<.5)&(r>6.2),C('0e1422')); outline(im); return im
+
 for f in (windowpane,ropecutter,red_claw,night_glass,torn_page,mauler_claw): save(f(),f.__name__)
 for n in range(1,6): save(diary(n),f'diary_{n}')
+save(glass_eye(),'glass_eye')
 
 def write(p,o):
     os.makedirs(os.path.dirname(p),exist_ok=True); open(p,'w',encoding='utf-8',newline='\n').write(json.dumps(o,indent=2)+'\n')
-M='behindtheglass:'; SWORDS=('windowpane','ropecutter','red_claw'); ITEMS=SWORDS+('night_glass','torn_page','mauler_claw')+tuple(f'diary_{n}' for n in range(1,6))
+M='behindtheglass:'; SWORDS=('windowpane','ropecutter','red_claw'); ITEMS=SWORDS+('night_glass','torn_page','mauler_claw')+tuple(f'diary_{n}' for n in range(1,6))+('glass_eye',)
 for i in ITEMS: write(A+f'models/item/{i}.json',{'parent':'minecraft:item/'+('handheld' if i in SWORDS else 'generated'),'textures':{'layer0':M+'item/'+i}})
 def unlock(name,item): write(D+f'behindtheglass/advancement/recipes/{name}.json',{'parent':'minecraft:recipes/root','criteria':{'has_item':{'trigger':'minecraft:inventory_changed','conditions':{'items':[{'items':item}]}},'has_recipe':{'trigger':'minecraft:recipe_unlocked','conditions':{'recipe':M+name}}},'requirements':[['has_item','has_recipe']],'rewards':{'recipes':[M+name]}})
 def shaped(name,rows,keys,by):
@@ -74,6 +80,7 @@ m='minecraft:'; G=M+'night_glass'; P=M+'torn_page'
 shaped('windowpane',[' G ','AGA',' D '],{'G':G,'A':m+'amethyst_shard','D':m+'diamond_sword'},G)
 shaped('ropecutter',['GG ','GDS',' L '],{'G':G,'D':m+'diamond_sword','S':m+'shears','L':m+'lead'},G)
 shaped('red_claw',['CGC',' N ',' D '],{'C':M+'mauler_claw','G':G,'N':m+'netherite_scrap','D':m+'diamond_sword'},M+'mauler_claw')
+shaped('glass_eye',[' G ','GEG',' G '],{'G':G,'E':m+'ender_pearl'},G)
 shapeless('diary_1',[m+'book',m+'ink_sac',m+'feather',m+'glass_pane'],m+'book')
 shapeless('diary_2',[m+'book',P,m+'iron_ingot',m+'oak_door'],P)
 shapeless('diary_3',[m+'book',P,P,m+'spruce_sapling',m+'bone'],P)

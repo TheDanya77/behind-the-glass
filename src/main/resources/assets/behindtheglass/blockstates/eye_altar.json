@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "eye=false": {
+      "model": "behindtheglass:block/eye_altar"
+    },
+    "eye=true": {
+      "model": "behindtheglass:block/eye_altar_eye"
+    }
+  }
+}

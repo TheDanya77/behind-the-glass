@@ -40,6 +40,14 @@ Heals 1 heart when it hits a monster, every 1.5 seconds.
 
 ![Red Claw](crafting/red_claw.png)
 
+## Glass Eye
+
+Put it into the Altar of the Eye and wait for the night.
+
+4 × Night Glass, 1 × Ender Pearl
+
+![Glass Eye](crafting/glass_eye.png)
+
 ## The diary
 
 Any order works. Right-click to read.

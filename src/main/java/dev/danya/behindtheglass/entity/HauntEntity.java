@@ -82,6 +82,11 @@ public abstract class HauntEntity extends Monster {
 
     /** In the morning it walks this far to the north, or a shorter way if nobody looks any more. */
     private static final double LEAVE_DISTANCE = 48;
+    private static final Vec3 NORTH = new Vec3(0, 0, -1);
+    /** Two seconds of looking it in the face, and not from so close that it could just as well bite. */
+    private static final int EYE_CONTACT_TICKS = 40;
+    private static final double EYE_CONTACT_MIN = 5;
+    private static final double EYE_CONTACT_MAX = 48;
     private static final double LEAVE_UNSEEN_DISTANCE = 24;
     private static final double LEAVE_SPEED = 0.8;
     private static final int LEAVE_TICKS = 600;
@@ -123,7 +128,13 @@ public abstract class HauntEntity extends Monster {
     /** Windows and doors that did not work. */
     private final Set<BlockPos> badEntries = new HashSet<>();
     private Vec3 leaveFrom = Vec3.ZERO;
-    private double northmost;
+    /** Where it goes when it leaves. The morning drives all of them north. */
+    private Vec3 leaveWay = NORTH;
+    private double farthest;
+    private boolean boldByDay;
+    /** Ticks of eye contact, and whether it has already decided what to do about it. */
+    private int eyeContact;
+    private boolean undaunted;
     private int leaveBlocked;
 
     // Client animation state: every action fades in and out.
@@ -389,12 +400,13 @@ public abstract class HauntEntity extends Monster {
         this.actionTicks++;
         if (this.attackCooldown > 0) this.attackCooldown--;
         // Deep in a cave there is no morning. It leaves when it follows somebody up to the daylight.
-        if (this.level().isDay() && !this.level().dimensionType().hasFixedTime() && this.victimId != null
+        if (this.level().isDay() && !this.boldByDay && !this.level().dimensionType().hasFixedTime() && this.victimId != null
                 && this.life > 60 && this.mayLeave() && !CaveSpots.isDeep(this.level(), this.blockPosition())) {
             this.leave();
         }
         this.updateTarget();
         this.checkStuck();
+        this.stareDown();
         switch (this.getAction()) {
             case VANISH -> this.tickVanish();
             case LEAVE -> this.tickLeave();
@@ -484,6 +496,31 @@ public abstract class HauntEntity extends Monster {
         };
     }
 
+    /** For a place where somebody comes at noon, too. Such a visitor only watches. */
+    public void stayByDay() {
+        this.boldByDay = true;
+    }
+
+    /** How likely it is that this one gives up a hunt when somebody holds its gaze. */
+    protected float shyness() {
+        return 0;
+    }
+
+    /** They fear their own eyes, and see them in yours. One chance per hunt. */
+    private void stareDown() {
+        if (this.undaunted || this.victimId == null || this.angryTicks > 0 || this.shyness() <= 0) return;
+        if (this.getAction() != Action.HUNT && this.getAction() != Action.FROZEN) return;
+        ServerPlayer target = this.findTarget();
+        boolean contact = target != null && this.distanceTo(target) > EYE_CONTACT_MIN && Sight.canSeePoint(target, this.facePosition(), Sight.STARING, EYE_CONTACT_MAX);
+        this.eyeContact = contact ? this.eyeContact + 1 : Math.max(0, this.eyeContact - 2);
+        if (this.eyeContact < EYE_CONTACT_TICKS) return;
+        this.undaunted = true;
+        if (this.random.nextFloat() >= this.shyness()) return;
+        this.playSound(ModRegistry.BONE_CRACK.get(), 1.6F, 0.6F);
+        this.leaveWay = this.position().subtract(target.position()).multiply(1, 0, 1).normalize();
+        this.leave();
+    }
+
     /** The night is over. Drops everything and goes. */
     protected void leave() {
         this.forgetEntry();
@@ -491,19 +528,19 @@ public abstract class HauntEntity extends Monster {
         this.noPhysics = false;
         this.setNoGravity(false);
         this.leaveFrom = this.position();
-        this.northmost = this.getZ();
+        this.farthest = 0;
         this.leaveBlocked = 0;
         this.setAction(Action.LEAVE);
     }
 
     private void tickLeave() {
-        if (this.getZ() < this.northmost - 0.1) {
-            this.northmost = this.getZ();
+        double gone = this.position().subtract(this.leaveFrom).dot(this.leaveWay);
+        if (gone > this.farthest + 0.1) {
+            this.farthest = gone;
             this.leaveBlocked = 0;
         } else {
             this.leaveBlocked++;
         }
-        double gone = this.leaveFrom.z - this.getZ();
         if (gone > LEAVE_DISTANCE || this.leaveBlocked > LEAVE_BLOCKED_TICKS || this.actionTicks > LEAVE_TICKS
                 || gone > LEAVE_UNSEEN_DISTANCE && !Sight.observed(this, Sight.ON_SCREEN)) {
             if (this.level() instanceof ServerLevel level) level.sendParticles(ParticleTypes.LARGE_SMOKE, this.getX(), this.getY() + 1.2, this.getZ(), 40, 0.4, 0.8, 0.4, 0.02);
@@ -512,18 +549,20 @@ public abstract class HauntEntity extends Monster {
         }
         if (this.isAfloat()) {
             this.getNavigation().stop();
-            this.setDeltaMovement(0, this.horizontalCollision ? 0.35 : this.getDeltaMovement().y, -this.swimSpeed());
-            this.setYRot(Mth.approachDegrees(this.getYRot(), 180, 15));
+            this.setDeltaMovement(this.leaveWay.x * this.swimSpeed(), this.horizontalCollision ? 0.35 : this.getDeltaMovement().y, this.leaveWay.z * this.swimSpeed());
+            this.setYRot(Mth.approachDegrees(this.getYRot(), (float) (Mth.atan2(this.leaveWay.z, this.leaveWay.x) * Mth.RAD_TO_DEG) - 90, 15));
             this.setYBodyRot(this.getYRot());
             return;
         }
         if (this.actionTicks % 10 == 1) {
-            BlockPos goal = BlockPos.containing(this.leaveFrom.x, this.getY(), this.getZ() - 14);
+            // Along the line it started on, so that it comes back to it behind an obstacle.
+            Vec3 ahead = this.leaveFrom.add(this.leaveWay.scale(gone + 14));
+            BlockPos goal = BlockPos.containing(ahead.x, this.getY(), ahead.z);
             // Over the hills. In a house or a cave it stays on its own level.
             if (this.level().canSeeSky(this.blockPosition().above()) && this.level().hasChunkAt(goal)) goal = this.level().getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, goal);
             this.getNavigation().moveTo(goal.getX() + 0.5, goal.getY(), goal.getZ() + 0.5, LEAVE_SPEED);
         }
-        if (this.getNavigation().isDone()) this.getMoveControl().setWantedPosition(this.getX(), this.getY(), this.getZ() - 2, LEAVE_SPEED);
+        if (this.getNavigation().isDone()) this.getMoveControl().setWantedPosition(this.getX() + this.leaveWay.x * 2, this.getY(), this.getZ() + this.leaveWay.z * 2, LEAVE_SPEED);
         for (double ahead : new double[] {0, 0.9}) this.openDoor(BlockPos.containing(this.position().add(Vec3.directionFromRotation(0, this.getYRot()).scale(ahead)).add(0, 0.2, 0)));
     }
 

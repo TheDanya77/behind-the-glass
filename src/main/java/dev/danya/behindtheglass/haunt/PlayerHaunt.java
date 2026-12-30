@@ -45,6 +45,10 @@ public class PlayerHaunt {
     public boolean sleepRolled;
     /** The player does not want their voice to be used. */
     public boolean voiceOff;
+    /** Has got the map from the first diary. */
+    public boolean mapGiven;
+    /** Seconds in a place of the story. Not saved. */
+    int placeTime;
     @Nullable public HauntEvent lastEvent;
     private final Map<BlockPos, Long> recentUses = new HashMap<>();
 
@@ -107,6 +111,7 @@ public class PlayerHaunt {
         tag.putFloat("bedtime", this.bedtime);
         tag.putInt("forcedPhase", this.forcedPhase);
         tag.putBoolean("voiceOff", this.voiceOff);
+        tag.putBoolean("mapGiven", this.mapGiven);
         ListTag list = new ListTag();
         this.candidates.forEach(c -> list.add(c.save()));
         tag.put("homes", list);
@@ -120,6 +125,7 @@ public class PlayerHaunt {
         haunt.bedtime = tag.getFloat("bedtime");
         haunt.forcedPhase = tag.getInt("forcedPhase");
         haunt.voiceOff = tag.getBoolean("voiceOff");
+        haunt.mapGiven = tag.getBoolean("mapGiven");
         ListTag list = tag.getList("homes", Tag.TAG_COMPOUND);
         for (int i = 0; i < list.size(); i++) haunt.candidates.add(HomeCandidate.load(list.getCompound(i)));
         return haunt;

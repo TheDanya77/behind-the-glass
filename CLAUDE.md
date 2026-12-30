@@ -6,7 +6,7 @@ Player-facing description, commands and config: see `README.md`.
 
 ## Status
 
-`build` passes against the real game. The house scan, automatic home detection and `/behindtheglass debug` were checked on a headless game test server. The Tenant, the Bent and the Knocker were also checked there walking through open and closed doors, the Ripper and the Mauler digging, climbing and dropping from ceilings, the long jumps of the Mauler, and the tree events. The Gallows was tested there too, and once in the real client with screenshots: walking, crushing a house, catching and eating. The Snatcher was tested the same way, and seen in the client: jumpscare, swoop, carrying, dropping and flying away. The events in `Stalking` were checked on the game test server by the sounds each player receives, and `cave_eyes` in the client with screenshots. The voices were checked with a dedicated server and two real clients with Simple Voice Chat, using test tones instead of speech: nobody has heard a real voice yet, and whispering was not tested. The False Friend was checked on the game test server and in the client with screenshots of the whole transformation; the silence in the client by the sounds that were played; last words with the same two clients as the voices. Nobody has listened to `steps_end`, `wall_scratch` or `transform` in the game yet. Nobody has seen the Mauler in the client yet. The author has started the client, but "Test in game" is not finished.
+`build` passes against the real game. The house scan, automatic home detection and `/behindtheglass debug` were checked on a headless game test server. The Tenant, the Bent and the Knocker were also checked there walking through open and closed doors, the Ripper and the Mauler digging, climbing and dropping from ceilings, the long jumps of the Mauler, and the tree events. The Gallows was tested there too, and once in the real client with screenshots: walking, crushing a house, catching and eating. The Snatcher was tested the same way, and seen in the client: jumpscare, swoop, carrying, dropping and flying away. The events in `Stalking` were checked on the game test server by the sounds each player receives, and `cave_eyes` in the client with screenshots. The voices were checked with a dedicated server and two real clients with Simple Voice Chat, using test tones instead of speech: nobody has heard a real voice yet, and whispering was not tested. The False Friend was checked on the game test server and in the client with screenshots of the whole transformation; the silence in the client by the sounds that were played; last words with the same two clients as the voices. Nobody has listened to `steps_end`, `wall_scratch` or `transform` in the game yet. Nobody has seen the Mauler in the client yet. The places of the story were checked in the client in one generated world, with the scares and the chests; the altar and eye contact on the game test server; the rising Gallows in both. The author has started the client, but "Test in game" is not finished.
 
 1. Done: the build compiles without errors.
 2. Then start the client and go through "Test in game" below.
@@ -65,6 +65,8 @@ Paths are relative to `src/main/java/dev/danya/behindtheglass/`.
 | `voice/VoiceMemory` | Phrases of the players: permission, choosing, last words, forgetting. Must not import anything from the voice chat |
 | `voice/VoicePlugin` | The only class that uses the API of Simple Voice Chat, which finds it by its annotation. Records on the voice thread, checks and plays on background threads |
 | `util/CaveSpots` | Dark places in a cave from which a monster can walk to the player |
+| `haunt/StoryPlaces` | The places of the diaries (structures): one scare per place, once per server (`HauntData.places`), and the map from the first diary. The scares themselves are in `HauntDirector.placeScare()` |
+| `item/EyeAltarBlock` | The altar. With a Glass Eye it waits for the night and calls the Gallows at a random moment (`HauntDirector.callGallows()`) |
 | `haunt/EventAttempt` | One try to start an event: who would see it, and the reason for the command if it fails |
 | `util/Sight` | Line of sight that goes through glass |
 | `net/` | `ScarePayload`, `DreadPayload`, `SilencePayload` (server to client) |
@@ -82,6 +84,7 @@ Paths are relative to `src/main/java/dev/danya/behindtheglass/`.
 | `client/model/*Geometry.java`, `textures/entity/*.png` | `tools/spec.py`, painting in `tools/build_models.py` | `python tools/build_models.py . [model ...]` |
 | `entity/GallowsShape.java` (tentacle hitboxes), `gallows_dust.png` (crumbling) | written together with the Gallows model | `python tools/build_models.py . gallows` |
 | `textures/item/*`, their models, `recipe/`, `advancement/recipes/`, `loot_table/`, the tag `swords` | `tools/build_items.py` | `python tools/build_items.py .` |
+| `data/behindtheglass/structure/*.nbt`, `worldgen/`, `tags/worldgen/`, `loot_table/chests/`, everything of the altar block | `tools/build_structures.py` | `python tools/build_structures.py .` |
 | Recorded `sounds/*.ogg` (see `CUTS`) | `tools/import_sounds.py`, source files outside the repository in `../sounds` | `python tools/import_sounds.py ../sounds src/main/resources/assets/behindtheglass/sounds` |
 | All other `sounds/*.ogg` | `tools/make_sounds.py` | `python tools/make_sounds.py src/main/resources/assets/behindtheglass/sounds` |
 
@@ -107,6 +110,9 @@ The author wants a new `mod_version` in `gradle.properties` with **every** chang
 - **The target can change in the middle of a hunt.** `findTarget()` prefers whoever hit the monster in the last `ANGRY_TICKS`. Anything planned for one player (a door, a tunnel, an entry) must be dropped in `onTargetChanged()`, and actions aimed at one player belong in `isCommitted()`.
 - **In deep water `swimTo()` replaces `pursue()`** and sets the velocity straight towards the player. `isAfloat()` tells when. New monsters also go in the tag `can_breathe_under_water`, otherwise they drown.
 - **The Gallows runs the same code for feet and tentacle on both sides.** Only the targets are synced. `GallowsModel` bends the legs to them, so hip, thigh and shin lengths in `GallowsEntity` must match `tools/spec.py`. Its hitboxes are `PartEntity` boxes, and its model has 4 units per block.
+- **`RISE` is the Gallows coming out of the ground.** It may start in view, because it is animated. Its height does not follow its feet until it is `HUNT`, so `carry()` must not run before.
+- **A visitor of a story place comes by day, too** (`stayByDay()`), so it must only watch.
+- **Eye contact can end a hunt** (`stareDown()`, chance in `shyness()`). It then leaves away from the player, not north (`leaveWay`).
 - **The wings of the Snatcher beat on the client.** Sound and picture both use `BEAT_TICKS`. While `AIRBORNE` is true, gravity is off, so every way out of the air must go through `setAirborne(false)`.
 - **Models use 32 units per block**, not 16. `HauntRenderer.scale()` halves them.
 - **The face is far in front of the hitbox.** If you change a pose or the geometry, also check `facePosition()`, `scareDistance()` and `HauntDirector.leanSpot()`.
@@ -127,6 +133,7 @@ The author wants a new `mod_version` in `gradle.properties` with **every** chang
 - **Sound:** `make_sounds.py` (add name prefixes at the end of the command to write only those sounds), `ModRegistry`, `sounds.json`, a subtitle in both language files.
 - **Item:** `build_items.py`, `ModRegistry` (also the creative tab), language files.
 - **Event:** `HauntEvent`, a case in `HauntDirector.run()`, a weight in `pick()`. The debug commands appear automatically. Return `attempt.fail("key")` when it is not possible, and add `commands.behindtheglass.event.fail.key` to both language files.
+- **Place:** a builder, a line in the table and a chest in `build_structures.py`, a map name `filled_map.behindtheglass.<name>` in both language files, `StoryPlaces` for its scare.
 - **Monster:** `spec.py`, a palette in `build_models.py`, an entity and a model class, `ModRegistry`, `BehindTheGlassClient`, egg model, language files.
 - **Text:** always both `en_us.json` and `uk_ua.json`.
 
@@ -149,7 +156,9 @@ Use a new world with cheats, survival mode, night. Monsters do not attack in cre
 11. With a friend more than 48 blocks away, `event friend` several times: you hear it, and so does whoever stands next to you. Then `event false_friend`: it fells trees or mines ore, collects the drops and answers when you sneak. Then it runs over, bows, turns its back, and changes. Behind a closed door it gives up and goes back to work. Going up to it while it works makes it change, too. Alone it looks like you.
 12. With Simple Voice Chat and a friend more than 48 blocks away: the friend talks outside of groups, waits 5 seconds, then `event friend_voice`. `voice off` deletes everything.
 13. `event silence` in the rain. In a cave `event wall_scratch`: walk along a wall, and it keeps up.
-14. Join a dedicated server with two players: no crash on start, players together hear the same sounds, a player far away does not.
+14. `/locate structure behindtheglass:brothers_house` in a new world, then `neighbour_house` and `forest_camp`: after some seconds inside, one scare, never a second one. `eye_altar`: put in the Glass Eye at night and wait.
+15. During `event hunt_tenant`, look it in the face from more than 5 blocks: about every second one leaves.
+16. Join a dedicated server with two players: no crash on start, players together hear the same sounds, a player far away does not.
 
 ## Style
 

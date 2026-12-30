@@ -1,9 +1,11 @@
 package dev.danya.behindtheglass.item;
 
 import dev.danya.behindtheglass.client.DiaryScreen;
+import dev.danya.behindtheglass.haunt.StoryPlaces;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
@@ -28,6 +30,7 @@ public class DiaryItem extends Item {
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         // A dedicated server never gets into this branch, so it never loads the client class.
         if (level.isClientSide()) DiaryScreen.open(this.volume, this.pages);
+        if (this.volume == 1 && player instanceof ServerPlayer reader) StoryPlaces.giveFirstMap(reader);
         return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide());
     }
 

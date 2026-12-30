@@ -245,6 +245,12 @@ public class MimicEntity extends TenantEntity {
         return super.hurt(source, amount);
     }
 
+    /** Somebody has already looked at it for a long time. */
+    @Override
+    protected float shyness() {
+        return 0F;
+    }
+
     // ------------------------------------------------------------------ like a player
 
     /** The head may turn all the way around without taking the body with it. */

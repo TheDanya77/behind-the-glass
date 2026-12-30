@@ -46,6 +46,7 @@ import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.entity.player.PlayerWakeUpEvent;
@@ -71,6 +72,15 @@ public final class HauntDirector {
     private static final double GALLOWS_DISTANCE = 62;
     private static final double GALLOWS_WATCH_DISTANCE = 78;
     private static final double GALLOWS_DREAD = 90;
+    /** Most of the time it digs itself out, sometimes right in front of you. Otherwise it walks up from far away as before. */
+    private static final float GALLOWS_RISES = 0.7F;
+    private static final float GALLOWS_CLOSE = 0.35F;
+    /** It may walk over a house, but it does not come up inside. */
+    private static final double RISE_FROM_HOME = 24;
+    private static final double ALTAR_RANGE = 64;
+    private static final double ALTAR_GIANTS = 160;
+    /** Set while a place of the story places its visitors. */
+    private static boolean inStoryPlace;
     /** Watchers stand at least this far apart. */
     private static final double TREE_GAP = 4;
     /** Those that dig get down by themselves, so they may also start far above. */
@@ -145,6 +155,7 @@ public final class HauntDirector {
             rescan(player, haunt);
         }
         if (ticks % 20 == 0) sendDread(player, level);
+        if (ticks % 20 == 0 && !player.isCreative() && level.getDifficulty() != Difficulty.PEACEFUL) StoryPlaces.tick(player, haunt);
 
         int phase = haunt.phase();
         if (phase == 0 || !level.isNight() || level.getDifficulty() == Difficulty.PEACEFUL || player.isCreative()) {
@@ -453,6 +464,7 @@ public final class HauntDirector {
         monster.setYBodyRot(yaw);
         monster.setVictim(player);
         monster.setAction(action);
+        if (inStoryPlace) monster.stayByDay();
         return player.serverLevel().addFreshEntity(monster) ? monster : null;
     }
 
@@ -768,12 +780,82 @@ public final class HauntDirector {
         return true;
     }
 
+    /** In any direction, also where somebody looks. */
+    private static boolean riseNear(ServerPlayer player) {
+        ServerLevel level = player.serverLevel();
+        RandomSource random = player.getRandom();
+        HomeCandidate home = haunt(player).homeNear(player, 128);
+        boolean close = random.nextFloat() < GALLOWS_CLOSE;
+        for (int i = 0; i < 40; i++) {
+            double angle = random.nextDouble() * Math.PI * 2;
+            double distance = close ? 24 + random.nextDouble() * 8 : 34 + random.nextDouble() * 28;
+            BlockPos column = BlockPos.containing(player.getX() + Math.cos(angle) * distance, player.getY(), player.getZ() + Math.sin(angle) * distance);
+            if (!level.isLoaded(column)) continue;
+            BlockPos ground = level.getHeightmapPos(Heightmap.Types.OCEAN_FLOOR, column);
+            if (ground.getY() - player.getY() > 20 || player.getY() - ground.getY() > DIGGER_MAX_DEPTH || !level.getFluidState(ground).isEmpty()) continue;
+            if (home != null && home.center.closerThan(ground, RISE_FROM_HOME)) continue;
+            return GallowsEntity.rise(player, Vec3.atBottomCenterOf(ground));
+        }
+        return false;
+    }
+
+    /** The eye in the altar has found somebody. False if nobody is there, or one of them is already on its way. */
+    public static boolean callGallows(ServerLevel level, BlockPos altar) {
+        List<ServerPlayer> near = nearAltar(level, altar);
+        if (near.isEmpty() || !level.getEntitiesOfClass(GallowsEntity.class, new AABB(altar).inflate(ALTAR_GIANTS)).isEmpty()) return false;
+        return riseNear(near.get(level.random.nextInt(near.size())));
+    }
+
+    /** Sounds that could be the beginning of it. */
+    public static void altarOmen(ServerLevel level, BlockPos altar) {
+        List<ServerPlayer> near = nearAltar(level, altar);
+        if (near.isEmpty()) return;
+        ServerPlayer player = near.get(level.random.nextInt(near.size()));
+        Vec3 side = Vec3.directionFromRotation(0, level.random.nextFloat() * 360);
+        switch (level.random.nextInt(4)) {
+            case 0 -> playTo(player, ModRegistry.GALLOWS_STEP.get(), player.position().add(side.scale(30)), 4, 0.45F);
+            case 1 -> playTo(player, ModRegistry.WHISPER.get(), player.getEyePosition().add(side.scale(3)), 1.2F, 0.8F);
+            case 2 -> playTo(player, ModRegistry.GALLOWS_CALL.get(), player.position().add(side.scale(60)), 5, 0.7F);
+            default -> playTo(player, ModRegistry.GLASS_SQUEAK.get(), Vec3.atCenterOf(altar), 1.5F, 0.7F);
+        }
+    }
+
+    private static List<ServerPlayer> nearAltar(ServerLevel level, BlockPos altar) {
+        return level.players().stream().filter(p -> p.isAlive() && !p.isCreative() && !p.isSpectator() && p.blockPosition().closerThan(altar, ALTAR_RANGE)).toList();
+    }
+
+    /** What waits in a place of the story. By day, too. */
+    static boolean placeScare(ServerPlayer player, String place) {
+        EventAttempt attempt = new EventAttempt(player, false);
+        inStoryPlace = true;
+        try {
+            return switch (place) {
+                // The brother still looks in through the window that is whole.
+                case StoryPlaces.BROTHERS -> watchWindow(attempt, player, HomeScanner.scan(player.serverLevel(), player.blockPosition()), false);
+                case StoryPlaces.NEIGHBOUR -> neighbour(attempt, player);
+                default -> watchTrees(attempt, player, null, 4) || figure(attempt, player);
+            };
+        } finally {
+            inStoryPlace = false;
+        }
+    }
+
+    /** Three knocks from outside, where there is no door any more. */
+    private static boolean neighbour(EventAttempt attempt, ServerPlayer player) {
+        Vec3 pos = openSpot(attempt, player, 13, 19);
+        if (pos == null || spawn(player, ModRegistry.KNOCKER.get(), pos, player.position(), Action.STAND) == null) return false;
+        Vec3 sound = player.position().lerp(pos, 0.25).add(0, 1.2, 0);
+        for (int i = 0; i < 3; i++) later(i * 16, () -> playTo(player, ModRegistry.KNOCK_HARD.get(), sound, 1.6F, 0.9F));
+        return true;
+    }
+
     /** Behind the player, on land that is about as high as theirs. */
     private static boolean gallows(EventAttempt attempt, ServerPlayer player, double from, Action action) {
         ServerLevel level = player.serverLevel();
         // The heightmap there is the bedrock roof.
         if (level.dimensionType().hasCeiling()) return attempt.fail("ceiling");
         RandomSource random = player.getRandom();
+        if (action == Action.HUNT && random.nextFloat() < GALLOWS_RISES && riseNear(player)) return true;
         for (int i = 0; i < 60; i++) {
             double angle = random.nextDouble() * Math.PI * 2;
             double distance = from + random.nextDouble() * 14;

@@ -7,6 +7,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -22,6 +23,7 @@ public class TenantEntity extends HauntEntity {
     private static final int RAGE_AFTER = 160;
     /** How long a look stops it. It gets this back as slowly as it was used up, so blinking does not hold it. */
     private static final int FREEZE_TICKS = 18;
+    private static final float GLASS_TURN = 15;
     /** Narrower than the screen: something at the edge of the view does not stop it. */
     private static final double LOOKED_AT = 0.8;
     /** Blocks between two step sounds. */
@@ -72,9 +74,16 @@ public class TenantEntity extends HauntEntity {
             return;
         }
         super.tickWatch();
+        if (this.getAction() == Action.GLASS && this.window != null && !this.insideHome) this.stayAtGlass(this.window.out().getOpposite().toYRot());
         if (this.getAction() != Action.GLASS || this.window == null || this.insideHome || this.noticed) return;
         // Not noticed yet? Then it asks for attention. Quietly.
         if (this.life == 260 || this.life == 520 || this.life == 800) this.tap(this.life == 800 ? ModRegistry.GLASS_SQUEAK.get() : ModRegistry.TAP_GLASS.get(), 0.9F);
+    }
+
+    /** Only the head follows somebody to the side. The body would push the face into the wall next to a small window. */
+    private void stayAtGlass(float straight) {
+        this.setYRot(straight + Mth.clamp(Mth.wrapDegrees(this.getYRot() - straight), -GLASS_TURN, GLASS_TURN));
+        this.setYBodyRot(this.getYRot());
     }
 
     /** Taps three times, waits, comes in. */
@@ -110,6 +119,12 @@ public class TenantEntity extends HauntEntity {
     @Override
     protected int maxWatchTicks() {
         return this.bedside ? 50 : 1200;
+    }
+
+    /** It fears the look more than the others do. */
+    @Override
+    protected float shyness() {
+        return 0.5F;
     }
 
     /** Runs without stopping, also while somebody looks. */

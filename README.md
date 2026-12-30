@@ -33,6 +33,8 @@ To test without installing: `./gradlew runClient`.
 
 **Morning:** when it gets light, they stop hunting, walk away to the north and disappear. Deeper than 10 blocks underground they do not notice the morning: there they go on until you reach the daylight. The Gallows is too big to hide: it screams, breaks down and crumbles to dust, and drops whoever it is holding. Killing it (300 health) looks the same. Its tentacles can be hit too, also with arrows.
 
+**Eye contact.** Everything that only watches leaves when you look at it. In a hunt, look the Tenant, the Bent or the Snatcher straight in the face for two seconds, from more than 5 blocks away: sometimes it gives up and leaves (the Tenant every second time, the others about every third). You get one chance per hunt, and none while it is angry because you hit it. The others do not care.
+
 **Nobody waits in front of a wall.** If a monster gets nowhere for 5 seconds, it tries another way in, goes after another player, or turns up on another side when nobody looks. After five attempts in a row it leaves.
 
 In multiplayer they turn on whoever hits them, also with a bow, and go back to their victim 10 seconds after the last hit. So you can save a friend by drawing a monster away.
@@ -64,6 +66,25 @@ All three swords do double damage to the monsters of this mod, can be enchanted,
 | III | Book, 2 Torn Pages, spruce sapling, bone |
 | IV | Book, 2 Torn Pages, phantom membrane, redstone |
 | V | Book, 3 Torn Pages, Night Glass, ender pearl |
+
+## Places
+
+They generate only in new parts of the world. The first time you read **part I of the diary** in the Overworld, a map to the nearest brothers' house falls out. In the chest of every place there is the next part of the diary and a map to the next place.
+
+| Place | What happened there |
+| --- | --- |
+| **The brothers' house** | One room, two beds, broken windows |
+| **The neighbour's house** | The door was broken from the inside |
+| **The camp in the forest** | Four beds, a cold campfire, scratched trees |
+| **The empty hill** | Six deep holes around an altar |
+
+In the first three, something happens once, also by day. Whoever comes first sees it, and after that never again on this server.
+
+**The Altar of the Eye.** Put a **Glass Eye** in it (4 Night Glass around an ender pearl; one lies in the chest on the hill). At night the Gallows comes for somebody within 64 blocks: after a few seconds, or after minutes. Until then, you can take the eye back. By day the eye waits, and on Peaceful, in the Nether and in the End it does not work. The altar can be mined with a pickaxe and placed somewhere else.
+
+**The Gallows rises.** It still comes at random, too, and now mostly out of the ground: anywhere around you, sometimes only 24 blocks away. First the legs, then the rest. It never comes up within 24 blocks of your home.
+
+To find a place with cheats: `/locate structure behindtheglass:brothers_house`, `neighbour_house`, `forest_camp` or `eye_altar`.
 
 ## Phases
 
@@ -150,6 +171,7 @@ Breaking windows, doors and other blocks also respects the `mobGriefing` gamerul
 - `entity/`: behaviour of the monsters. `client/model/`: animations.
 - `tools/spec.py`: the 3D models. Change it, then run `python tools/build_models.py .` (needs numpy and pillow).
 - `tools/build_items.py`: pictures, recipes and drops of the items. Run `python tools/build_items.py .`
+- `tools/build_structures.py`: the buildings, their chests and maps, where they generate, and the altar block. Run `python tools/build_structures.py .`
 - `tools/import_sounds.py`: cuts the recorded sounds (footsteps, wing beats, knocks, two jumpscares).
 - `tools/make_sounds.py`: makes all other sounds. Run `python tools/make_sounds.py src/main/resources/assets/behindtheglass/sounds` (needs numpy, scipy and ffmpeg).
 
