@@ -50,6 +50,7 @@ public enum HauntEvent {
     HUNT_RIPPER,
     HUNT_MAULER,
     HUNT_SNATCHER,
+    HUNT_LISTENER,
     HUNT_GALLOWS;
 
     /** Whether somebody may end up being attacked. */

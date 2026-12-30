@@ -300,5 +300,35 @@
     "sounds": [
       "behindtheglass:heartbeat"
     ]
+  },
+  "listener_step": {
+    "subtitle": "subtitles.behindtheglass.listener_step",
+    "sounds": [
+      "behindtheglass:listener_step1",
+      "behindtheglass:listener_step2",
+      "behindtheglass:listener_step3",
+      "behindtheglass:listener_step4"
+    ]
+  },
+  "listener_click": {
+    "subtitle": "subtitles.behindtheglass.listener_click",
+    "sounds": [
+      "behindtheglass:listener_click1",
+      "behindtheglass:listener_click2",
+      "behindtheglass:listener_click3"
+    ]
+  },
+  "listener_hear": {
+    "subtitle": "subtitles.behindtheglass.listener_hear",
+    "sounds": [
+      "behindtheglass:listener_hear1",
+      "behindtheglass:listener_hear2"
+    ]
+  },
+  "scare_listener": {
+    "subtitle": "subtitles.behindtheglass.scare_listener",
+    "sounds": [
+      "behindtheglass:scare_listener"
+    ]
   }
 }

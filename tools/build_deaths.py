@@ -42,6 +42,9 @@ START=dict(
  mauler={'pelvis':[80,0,0],'abdomen':[4,0,2],'chest':[4,0,0],'neck':[-6,0,0],'head':[-8,24,30],'jaw':[8,0,0],
    'thigh_l':[2,0,-24],'thigh_r':[2,0,16],'shin_l':[8,0,20],'shin_r':[8,0,-10],'hock_l':[6,0,2],'hock_r':[6,0,-2],'paw_l':[50,0,0],'paw_r':[50,0,0],
    'arm_l':[-4,0,-122],'arm_r':[-4,0,46],'fore_l':[0,0,-26],'fore_r':[0,0,-30],'hand_l':[0,0,0],'hand_r':[0,0,0]},
+ listener={'pelvis':[82,0,0],'abdomen':[2,0,3],'chest':[2,0,2],'neck':[2,0,4],'head':[-6,54,0],'jaw':[10,0,0],'ear_l':[0,20,-6],'ear_r':[0,-20,6],'fold_l':[0,-10,0],'fold_r':[0,10,0],'lobe_l':[0,0,0],'lobe_r':[0,0,0],
+   'thigh_l':[2,0,-12],'thigh_r':[-6,0,16],'shin_l':[4,0,-4],'shin_r':[10,0,-22],'foot_l':[62,0,0],'foot_r':[62,0,0],
+   'arm_l':[-4,0,-124],'arm_r':[-4,0,52],'fore_l':[0,0,-34],'fore_r':[0,0,-40],'hand_l':[0,0,0],'hand_r':[0,0,0],'thumb_l':[0,0,38],'thumb_r':[0,0,-38]},
  bent={'body':[0,4,0],'chest':[2,0,0],'neck1':[6,0,0],'neck2':[6,0,0],'head':[0,30,0],'jaw':[-10,0,0],'tongue':[0,0,0],'tongue2':[0,0,0],'hair':[0,0,0],'abdomen':[-2,0,0],'pelvis':[-2,0,0],
    'up_fl':[0,24,-92],'up_fr':[0,-10,92],'up_bl':[0,-26,-92],'up_br':[0,34,92],'lo_fl':[50,0,4],'lo_fr':[30,0,-4],'lo_bl':[-46,0,4],'lo_br':[-34,0,-4],'hand_fl':[0,0,4],'hand_fr':[0,0,-4],'hand_bl':[0,0,4],'hand_br':[0,0,-4]},
  ripper={'body':[0,-4,0],'chest':[2,0,0],'neck':[6,0,0],'head':[0,18,4],'jaw_l':[0,-8,0],'jaw_r':[0,16,0],'tongue':[4,0,0],'abdomen':[-2,0,0],'pelvis':[-2,0,0],
@@ -50,9 +53,10 @@ START=dict(
  snatcher={'body':[2,0,0],'abdomen':[-2,0,0],'abdomen2':[0,0,0],'neck':[4,0,0],'head':[-34,0,14],'jaw':[14,0,0],'beard':[-20,0,0],
    **{f'up_{i}':[-91,0,0] for i in range(6)},**{f'lo_{i}':[2,0,[24,-20,-34,-34,18,30][i]] for i in range(6)},
    'wing_l':[-30,0,88],'wing_r':[-24,0,-88],'tip_l':[0,0,4],'tip_r':[0,0,-4]})
-HEIGHT=dict(tenant=('pelvis',-6),knocker=('pelvis',-9),mauler=('pelvis',-10),bent=('body',-8),ripper=('body',-8),snatcher=('body',-10))
+HEIGHT=dict(listener=('pelvis',-6),tenant=('pelvis',-6),knocker=('pelvis',-9),mauler=('pelvis',-10),bent=('body',-8),ripper=('body',-8),snatcher=('body',-10))
 # The first half of the fall of those that walk upright
-KNEEL=dict(tenant={'pelvis':[8,0,0],'abdomen':[20,0,0],'chest':[24,0,0],'thigh_l':[-22,0,-5],'thigh_r':[-14,0,5],'shin_l':[112,0,0],'shin_r':[104,0,0],'foot_l':[50,0,0],'foot_r':[50,0,0],'arm_l':[-36,0,-10],'arm_r':[-32,0,10],'fore_l':[-18,0,4],'fore_r':[-14,0,-4]},
+KNEEL=dict(listener={'pelvis':[8,0,0],'abdomen':[20,0,0],'chest':[24,0,0],'thigh_l':[-22,0,-5],'thigh_r':[-14,0,5],'shin_l':[112,0,0],'shin_r':[104,0,0],'foot_l':[50,0,0],'foot_r':[50,0,0],'arm_l':[-36,0,-10],'arm_r':[-32,0,10],'fore_l':[-18,0,4],'fore_r':[-14,0,-4]},
+ tenant={'pelvis':[8,0,0],'abdomen':[20,0,0],'chest':[24,0,0],'thigh_l':[-22,0,-5],'thigh_r':[-14,0,5],'shin_l':[112,0,0],'shin_r':[104,0,0],'foot_l':[50,0,0],'foot_r':[50,0,0],'arm_l':[-36,0,-10],'arm_r':[-32,0,10],'fore_l':[-18,0,4],'fore_r':[-14,0,-4]},
  knocker={'pelvis':[6,0,0],'chest':[20,0,0],'thigh_l':[-20,-8,-5],'thigh_r':[-14,8,5],'shin_l':[106,0,0],'shin_r':[100,0,0],'foot_l':[46,0,0],'foot_r':[46,0,0],'arm_l':[-24,0,-12],'arm_r':[-26,0,14],'fore_l':[-18,0,4],'fore_r':[-22,0,-6]},
  mauler={'pelvis':[8,0,0],'abdomen':[20,0,0],'chest':[22,0,0],'thigh_l':[-34,0,-9],'thigh_r':[-26,0,9],'shin_l':[118,0,3],'shin_r':[110,0,-3],'hock_l':[-8,0,2],'hock_r':[-8,0,-2],'paw_l':[46,0,2],'paw_r':[46,0,-2],'arm_l':[-34,0,-24],'arm_r':[-30,0,24],'fore_l':[-14,0,10],'fore_r':[-12,0,-10]})
 # Ticks: on its knees at KNEES, lies down during LIE. Written into LyingPoses.java together with the lift every STEP ticks
@@ -65,7 +69,7 @@ def solve(name):
     for k,v in start.items(): pose[g.name[k],3:]=v
     off=pose[legs,1]-pose[hi,1]; pose[hi,1]=h0; pose[legs,1]=h0+off
     var=[(g.name[k],a) for k in start for a in (3,4,5)]; trunk=[i for i,p in enumerate(g.parts) if p.name in TRUNK]
-    lead=[g.name[k] for k in start if g.name[k] not in trunk and not k.startswith(('jaw','hair','tongue','door','inner','beard','wing','tip'))]
+    lead=[g.name[k] for k in start if g.name[k] not in trunk and not k.startswith(('jaw','hair','tongue','door','inner','beard','wing','tip','ear','fold','lobe'))]
     # Every limb as a row of points along its bone
     bones=[]
     for i in lead:

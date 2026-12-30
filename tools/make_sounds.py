@@ -273,3 +273,24 @@ g=np.interp(k,[0,1.2,1.6,2.2,2.35,2.9,3.3],[0,0,.25,.45,1,.8,0]); f=np.interp(k,
 v=formants(glottal(f,n,.12,.55)+.7*glottal(f*.5,n,.08,.4)+.35*noise(n),[(420,900,1),(1100,2300,.9),(2700,3300,.5)],5); x+=v/np.abs(v).max()*g*1.7
 m=int(.5*SR); q=T(.5); add(x,filt(noise(m),90,1500)*np.exp(-q/.09)*1.6+np.sin(2*np.pi*np.cumsum(48+90*np.exp(-q/.04))/SR)*np.exp(-q/.16)*1.8,2.2,1.2)
 save('transform',room(loud(x,2.2),.7,.3,3600),.95)
+
+# ---- The Listener. Own seed again.
+R=np.random.default_rng(2020)
+def tock(f,g=1.):
+    """A tongue against a dry palate: one click, and the hollow of the mouth behind it."""
+    x=modes([f,f*1.62,f*2.7],[.012,.006,.003],[1,.6,.35],.09); x[:40]+=noise(40)*.5; return g*x
+for v in range(3):
+    x=np.zeros(int([1.5,1.3,1.9][v]*SR)); at=.02; gap=[.15,.11,.2][v]; f=[1150,1320,980][v]
+    for i in range([9,11,12][v]): add(x,tock(f*R.uniform(.93,1.07),R.uniform(.65,1)*(1 if i%4 else 1.15)),at); at+=gap*R.uniform(.85,1.12); gap=max(.026,gap*[.78,.82,.8][v])
+    save(f'listener_click{v+1}',room(x,.7,.38,3400),.8)
+for v in range(4):
+    x=np.zeros(int(.6*SR)); add(x,slap(R.uniform(66,84),.55),.004); add(x,burst(.2,240,1300,.06),.07,.35); d=filt(noise(int(.26*SR)),500,2600)*env(int(.26*SR),.08,.14); add(x,d/np.abs(d).max(),.12,.16)
+    save(f'listener_step{v+1}',room(loud(x,1.8),.22,.16,2400),.85)
+for v in range(2): # It has heard something: the air goes in, then the throat locks
+    x=np.zeros(int(1.5*SR)); b=breath(.5,True,.3); add(x,b/np.abs(b).max(),.0,.9); n=int(.75*SR); k=np.linspace(0,1,n)
+    g=glottal(np.interp(k,[0,.3,1],[70,[96,82][v],38])*(1+.12*smooth(n,22,-1,1)),n,.2,.75); c=formants(g+.12*noise(n),[(640,460,1),(1250,1000,.9),(2500,2300,.5)],7); add(x,c/np.abs(c).max()*env(n,.01,.4),.48,1)
+    for i in range(3): add(x,tock(R.uniform(1000,1300)),.44+i*.035,.6)
+    save(f'listener_hear{v+1}',room(loud(x,1.7),.6,.32,3400),.9)
+x=scream(1.5,210,760,170,.22,.85,[(780,1050,1),(1500,1900,1),(2800,3200,1),(4300,4600,.5)],.9,5)
+for i in range(16): add(x,tock(R.uniform(900,1500)),i*.06+R.uniform(0,.02),1.1*np.abs(x).max()*(1-i/18))
+save('scare_listener',loud(scare(loud(x,3.2)*5,520,.4),1.9),.95)

@@ -29,9 +29,26 @@ To test without installing: `./gradlew runClient`.
 | **The Mauler** | Next to a tree, over three blocks tall, with glowing red eyes. | Comes running on all fours and stands up on two legs 30 blocks away. More than twice as fast as you. Jumps up to 34 blocks. Digs holes three blocks wide, climbs walls and ceilings. | You cannot outrun it. It crouches before a jump: step aside. It turns around at once, so do not stop moving. |
 | **The Snatcher** | Next to a tree, on six long legs, wings folded on its back. | Fights on foot first. After some hits, when it is badly hurt, or when it cannot reach you, it opens its wings, grabs you, carries you 20 blocks up and drops you. | It opens its wings and shrieks before it flies: step aside or get under a roof. Caught: tap the sneak key again and again to slip out. You really fall then, so do it early. 10 damage frees you too: you fall as well, but this landing takes at most half of your health. It has 60 health and can be killed. |
 | **The False Friend** | Looks exactly like one of your friends: skin, name, armour. Fells trees, mines ores it can see, picks up what drops, and bows back when you sneak. After a while it runs over to you, looks at you and bows. Map mods (tested with Xaero's Minimap and JourneyMap) show it as a player. It may speak with your friend's voice. | When it has said hello it slowly turns its back on you. Then, or when somebody comes closer than 7 blocks to it while it works, or hits it, its head turns around, the body tears open, and something like the Tenant comes out, running. | Ask in the chat where your friend is. Close the door: it cannot get in, and goes back to work. |
+| **The Listener** | Never. It has no eyes. | Walks around with its hands behind its huge ears. It hears you, turns its head, and comes to the noise, faster the louder it was. | Be quiet: sneak or stand still. Details below. It has 60 health. |
 | **The Gallows** | 50 blocks tall. Stands far away, higher than the trees. | Walks over trees and houses and crushes them. When it is close, a tentacle comes down, lifts you to its mouth and eats you. Eaten means dead, unless you hold a totem. | Sprinting keeps you just ahead. When the tentacle shoots down, jump aside. Caught: tap the sneak key again and again to slip out, or hit the tentacle, best together with a friend. You fall, but the landing takes at most half of your health. Under more than 6 blocks of earth or stone it cannot reach you. |
 
-**They arrive, they do not appear.** The Tenant, the Knocker and the Mauler dig themselves out of the ground, hands first. The Bent and the Ripper drop from a treetop or the ceiling of a cave, or come out of the ground if there is none. The Snatcher lands on open wings. At a window the face comes up from behind the sill, or down the wall. This can happen in front of your eyes or behind your back. Their first steps are almost silent and get louder. Whatever only watches from far away is simply there when you turn around.
+**The Listener is blind.** How far it hears you, if you do not sneak:
+
+| Noise | Blocks |
+| --- | --- |
+| Walking / sprinting | 10 / 20 |
+| Eating, changing armour | 8 to 10 |
+| Doors, chests, placing blocks | 16 to 18 |
+| Breaking a block | 24 |
+| Talking in Simple Voice Chat | 8 when quiet, up to 40 when you shout |
+| Horns, explosions | 48 |
+
+- **Sneaking** makes your steps silent, and so does walking on wool or carpet. Standing still is silent too.
+- **Throw something:** a snowball, an egg or an arrow makes a noise where it lands, and it goes there.
+- **With friends** it goes for whoever is louder. Shout to draw it away from somebody.
+- It taps and clicks while it listens. If it hears nothing for about a minute, it leaves. If it walks into you, it has found you.
+
+**They arrive, they do not appear.** The Tenant, the Knocker, the Mauler and the Listener dig themselves out of the ground, hands first. The Bent and the Ripper drop from a treetop or the ceiling of a cave, or come out of the ground if there is none. The Snatcher lands on open wings. At a window the face comes up from behind the sill, or down the wall. This can happen in front of your eyes or behind your back. Their first steps are almost silent and get louder. Whatever only watches from far away is simply there when you turn around.
 
 **Death:** a monster you kill sinks to its knees, lies down and crumbles to dust.
 
@@ -95,14 +112,17 @@ They generate only in new parts of the world. The first time you read **part I o
 | **The neighbour's house** | The door was broken from the inside |
 | **The camp in the forest** | Four beds, a cold campfire, scratched trees |
 | **The empty hill** | Six deep holes around an altar |
+| **The closed mine** | A boarded-up hut, and two levels of narrow tunnels below it |
 
 In the first three, something happens once, also by day. Whoever comes first sees it, and after that never again on this server.
+
+**The closed mine is where the Listener lives.** The map to it is in the chest on the empty hill. Soon after you go down, it is almost sure to be there, also by day, and it comes back after it is gone. Do not step on the loose boards: they ring a bell. The last chest is at the very bottom, with the next part of the diary.
 
 **The Altar of the Eye.** Put a **Glass Eye** in it (4 Night Glass around an ender pearl; one lies in the chest on the hill). At night the Gallows comes for somebody within 64 blocks: after a few seconds, or after minutes. Until then, you can take the eye back. By day the eye waits, and on Peaceful, in the Nether and in the End it does not work. The altar can be mined with a pickaxe and placed somewhere else.
 
 **The Gallows rises.** It still comes at random, too, but always out of the ground: anywhere around you, sometimes only 24 blocks away. First the legs, then the rest. It never comes up within 24 blocks of your home.
 
-To find a place with cheats: `/locate structure behindtheglass:brothers_house`, `neighbour_house`, `forest_camp` or `eye_altar`.
+To find a place with cheats: `/locate structure behindtheglass:brothers_house`, `neighbour_house`, `forest_camp`, `eye_altar` or `closed_mine`.
 
 ## Phases
 
@@ -124,14 +144,15 @@ The phase goes up every 2 nights (`nightsPerPhase` in the config).
 What happens to your voice:
 
 - The server remembers up to 8 phrases per player, and the last thing they said, each at most 5 seconds long. They stay in its memory, are never saved to disk, and are deleted when you leave or the server stops.
-- As soon as two players are online, everybody in the voice chat gets a message about it. Nothing is recorded before that.
-- Voice chat groups and whispering are never recorded. Anything else you say in the voice chat may be played to other players, and your last words also to you.
-- `/behindtheglass voice off` deletes your phrases and stops it for you, also after a restart. `voice on` allows it again. No cheats needed.
+- Everybody in the voice chat gets a message about it first. Nothing is recorded before that, or while you are alone on the server.
+- While a Listener is near you, the server also measures how loud you are. Only the loudness is used, and nothing of it is kept.
+- Voice chat groups and whispering are never recorded or measured. Anything else you say in the voice chat may be played to other players, and your last words also to you.
+- `/behindtheglass voice off` deletes your phrases and stops all of it for you, also after a restart. The Listener then does not hear your voice either. `voice on` allows it again. No cheats needed.
 - The owner of the server can turn it off for everybody with `friendVoices = false`, or with `allow_recording=false` in the config of the voice chat.
 
 **In caves** it starts quietly: somebody mines in the dark and stops when you stop to listen, torches behind you go out, something scratches inside the wall and keeps up with you, and eyes look at you out of a dark tunnel. The torches drop as items, and without light ordinary monsters can spawn there too.
 
-**Caves are not safe.** From 10 blocks below the surface, the Tenant, the Bent, the Ripper and the Snatcher can come out of a dark part of the cave, 18 to 30 blocks away. This happens less often than on the surface, and only at night. Light and closed walls help, but the Ripper can also dig down from the surface to 45 blocks. The Mauler and the Gallows always start on the surface.
+**Caves are not safe.** From 10 blocks below the surface, the Tenant, the Bent, the Ripper, the Snatcher and most of all the Listener can come out of a dark part of the cave, 18 to 30 blocks away. This happens less often than on the surface, and only at night. Light and closed walls help, but the Ripper can also dig down from the surface to 45 blocks. The Mauler and the Gallows always start on the surface.
 
 Players within 24 blocks of each other hear the same sounds. Only the breathing next to your bed is for you alone.
 
@@ -164,7 +185,7 @@ Stand inside your house, under a roof.
 | `/behindtheglass event last_words` | Last words, without waiting. Somebody must have been killed by a monster within 18 blocks of you while talking in the voice chat |
 | `/behindtheglass event silence` | 10 seconds of silence |
 | `/behindtheglass event pickaxe` | Mining in the dark. Also `wall_scratch`, `torches_out` and `cave_eyes`. All of them need a cave at least 10 blocks deep |
-| `/behindtheglass event hunt_tenant` | Attack. Also `hunt_bent`, `hunt_knocker`, `hunt_ripper`, `hunt_mauler`, `hunt_snatcher`, `hunt_gallows` |
+| `/behindtheglass event hunt_tenant` | Attack. Also `hunt_bent`, `hunt_knocker`, `hunt_ripper`, `hunt_mauler`, `hunt_snatcher`, `hunt_listener`, `hunt_gallows` |
 | `/behindtheglass player_event <player> hunt_tenant` | The same as `event`, but for another player. Works with every event, also from the server console |
 | `/behindtheglass phase 4` | Fixes the phase. `phase auto` returns to normal |
 | `/behindtheglass wake` | The visitor next to your bed |
@@ -179,7 +200,7 @@ Monsters do not attack in creative mode, and nothing happens on Peaceful. By day
 Breaking windows, doors and other blocks also respects the `mobGriefing` gamerule.
 `digBlocks = false` stops the Ripper and the Mauler from digging, the Gallows from crushing trees and houses, and the False Friend from felling trees and mining ores (then it only pretends). It never changes blocks in your home or within 6 blocks of it. **It really damages your house.** Broken blocks and the contents of chests drop as items.
 `putOutTorches = false` keeps your torches in caves burning.
-`friendVoices = false` stops the monsters from using the voices of players.
+`friendVoices = false` stops the monsters from using the voices of players. The Listener then does not hear them either.
 `cameraScares = false` turns off camera movement and the black background in jumpscares.
 
 ## Where things are

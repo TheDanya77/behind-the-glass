@@ -3,6 +3,7 @@ package dev.danya.behindtheglass;
 import dev.danya.behindtheglass.entity.Grip;
 import dev.danya.behindtheglass.haunt.HauntCommands;
 import dev.danya.behindtheglass.haunt.HauntDirector;
+import dev.danya.behindtheglass.haunt.Noises;
 import dev.danya.behindtheglass.home.HomeTracker;
 import dev.danya.behindtheglass.net.ModNetwork;
 import dev.danya.behindtheglass.voice.VoiceMemory;
@@ -26,6 +27,7 @@ public class BehindTheGlass {
         HauntDirector.register(NeoForge.EVENT_BUS);
         Grip.register(NeoForge.EVENT_BUS);
         VoiceMemory.register(NeoForge.EVENT_BUS);
+        Noises.register(NeoForge.EVENT_BUS);
         NeoForge.EVENT_BUS.addListener(HauntCommands::register);
     }
 

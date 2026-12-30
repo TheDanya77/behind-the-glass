@@ -208,6 +208,8 @@ public abstract class HauntEntity extends Monster {
         // Water is no reason to walk around.
         this.setPathfindingMalus(PathType.WATER, 0);
         this.setPathfindingMalus(PathType.WATER_BORDER, 0);
+        // Vanilla monsters do not step on rails, so a single one would be a wall.
+        this.setPathfindingMalus(PathType.UNPASSABLE_RAIL, 0);
         if (this.getNavigation() instanceof GroundPathNavigation ground) ground.setCanOpenDoors(true);
     }
 
@@ -290,7 +292,7 @@ public abstract class HauntEntity extends Monster {
     }
 
     @Nullable
-    private ServerPlayer livingPlayer(@Nullable UUID id) {
+    protected ServerPlayer livingPlayer(@Nullable UUID id) {
         return this.level() instanceof ServerLevel level && id != null
                 && level.getPlayerByUUID(id) instanceof ServerPlayer player && player.isAlive() ? player : null;
     }
@@ -367,7 +369,7 @@ public abstract class HauntEntity extends Monster {
     }
 
     /** Whoever died in this hunt has had enough, unless they come back and hit it. */
-    private boolean isPrey(@Nullable ServerPlayer player, double range) {
+    protected boolean isPrey(@Nullable ServerPlayer player, double range) {
         return this.canReach(player, range) && !this.killed.contains(player.getUUID());
     }
 
@@ -1335,22 +1337,29 @@ public abstract class HauntEntity extends Monster {
     /** Opens doors in the way and smashes glass between it and the player. */
     protected void clearWay(ServerPlayer target) {
         if (this.tickCount % 5 != 0) return;
-        Vec3 direction = target.position().subtract(this.position());
-        Path path = this.getNavigation().getPath();
-        if (path != null && !path.isDone()) direction = Vec3.atBottomCenterOf(path.getNextNodePos()).subtract(this.position());
-        Vec3 flat = new Vec3(direction.x, 0, direction.z);
-        if (flat.lengthSqr() < 0.001) return;
-        flat = flat.normalize();
-        for (int i = 0; i <= 1; i++) {
-            BlockPos feet = BlockPos.containing(this.position().add(flat.scale(i * 0.9)).add(0, 0.2, 0));
-            if (this.level().getBlockState(feet).getBlock() instanceof DoorBlock) this.handleDoor(feet);
-        }
+        Vec3 flat = this.openDoorsTowards(target.position());
+        if (flat == Vec3.ZERO) return;
         if (this.distanceTo(target) < 3.5 && this.mayBreakGlass()) {
             for (int y = 0; y <= 1; y++) {
                 BlockPos ahead = BlockPos.containing(this.position().add(flat.scale(0.9)).add(0, y + 0.2, 0));
                 if (isBreakableGlass(this.level().getBlockState(ahead))) this.level().destroyBlock(ahead, false, this);
             }
         }
+    }
+
+    /** Opens what is on its path. Returns the way it is going, or zero. */
+    protected Vec3 openDoorsTowards(Vec3 goal) {
+        Vec3 direction = goal.subtract(this.position());
+        Path path = this.getNavigation().getPath();
+        if (path != null && !path.isDone()) direction = Vec3.atBottomCenterOf(path.getNextNodePos()).subtract(this.position());
+        Vec3 flat = new Vec3(direction.x, 0, direction.z);
+        if (flat.lengthSqr() < 0.001) return Vec3.ZERO;
+        flat = flat.normalize();
+        for (int i = 0; i <= 1; i++) {
+            BlockPos feet = BlockPos.containing(this.position().add(flat.scale(i * 0.9)).add(0, 0.2, 0));
+            if (this.level().getBlockState(feet).getBlock() instanceof DoorBlock) this.handleDoor(feet);
+        }
+        return flat;
     }
 
     /** Doors are opened, not broken. The Knocker is less polite. */

@@ -49,6 +49,8 @@ public class PlayerHaunt {
     public boolean mapGiven;
     /** Seconds in a place of the story. Not saved. */
     int placeTime;
+    /** Seconds until something comes in the closed mine. Not saved. */
+    int mineTime = -1;
     @Nullable public HauntEvent lastEvent;
     private final Map<BlockPos, Long> recentUses = new HashMap<>();
 

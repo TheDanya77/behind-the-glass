@@ -6,7 +6,7 @@ Player-facing description, commands and config: see `README.md`.
 
 ## Status
 
-`build` passes against the real game. The house scan, automatic home detection and `/behindtheglass debug` were checked on a headless game test server. The Tenant, the Bent and the Knocker were also checked there walking through open and closed doors, the Ripper and the Mauler digging, climbing and dropping from ceilings, the long jumps of the Mauler, and the tree events. The Gallows was tested there too, and once in the real client with screenshots: walking, crushing a house, catching and eating. The Snatcher was tested the same way, and seen in the client: jumpscare, swoop, carrying, dropping and flying away. The events in `Stalking` were checked on the game test server by the sounds each player receives, and `cave_eyes` in the client with screenshots. The voices were checked with a dedicated server and two real clients with Simple Voice Chat, using test tones instead of speech: nobody has heard a real voice yet, and whispering was not tested. The False Friend was checked on the game test server and in the client with screenshots of the whole transformation; the silence in the client by the sounds that were played; last words with the same two clients as the voices. Nobody has listened to `steps_end`, `wall_scratch` or `transform` in the game yet. Nobody has seen the Mauler in the client yet. The places of the story were checked in the client in one generated world, with the scares and the chests; the altar and eye contact on the game test server; the rising Gallows in both. The author has started the client, but "Test in game" is not finished.
+`build` passes against the real game. The house scan, automatic home detection and `/behindtheglass debug` were checked on a headless game test server. The Tenant, the Bent and the Knocker were also checked there walking through open and closed doors, the Ripper and the Mauler digging, climbing and dropping from ceilings, the long jumps of the Mauler, and the tree events. The Gallows was tested there too, and once in the real client with screenshots: walking, crushing a house, catching and eating. The Snatcher was tested the same way, and seen in the client: jumpscare, swoop, carrying, dropping and flying away. The events in `Stalking` were checked on the game test server by the sounds each player receives, and `cave_eyes` in the client with screenshots. The voices were checked with a dedicated server and two real clients with Simple Voice Chat, using test tones instead of speech: nobody has heard a real voice yet, and whispering was not tested. The False Friend was checked on the game test server and in the client with screenshots of the whole transformation; the silence in the client by the sounds that were played; last words with the same two clients as the voices. Nobody has listened to `steps_end`, `wall_scratch` or `transform` in the game yet. Nobody has seen the Mauler in the client yet. The Listener's hearing and the closed mine were checked on servers, its poses in the client, and its hearing of the voice chat with one real client and test tones. The places of the story were checked in the client in one generated world, with the scares and the chests; the altar and eye contact on the game test server; the rising Gallows in both. The author has started the client, but "Test in game" is not finished.
 
 1. Done: the build compiles without errors.
 2. Then start the client and go through "Test in game" below.
@@ -62,7 +62,9 @@ Paths are relative to `src/main/java/dev/danya/behindtheglass/`.
 | `entity/Grip` | For monsters that carry a player as a passenger (`Grip.Holder`): blocks dismounting, lets go on logout, counts the presses of the sneak key |
 | `item/HunterSword`, `item/DiaryItem` | Swords with double damage against `HauntEntity` and one power each. The diary opens `client/DiaryScreen`, its pages are in the language files (`book.behindtheglass.<volume>.<page>`, at most 14 lines of about 20 letters) |
 | `haunt/Stalking` | Steps on one spot, false friend sounds, silence, and what happens in caves before a hunt. Sounds of friends are vanilla sounds with vanilla pitch, and go only to the group of the victim |
-| `voice/VoiceMemory` | Phrases of the players: permission, choosing, last words, forgetting. Must not import anything from the voice chat |
+| `haunt/Noises` | What a Listener can hear and how far: vanilla game events, thrown things, and the loudness of the voice chat |
+| `entity/ListenerEntity` | Blind. Its target is only whoever made the last noise (`hear()`), so it has no use for `Sight` or the sticky targets |
+| `voice/VoiceMemory` | Phrases of the players: permission, choosing, last words, forgetting, and how loud somebody is near a Listener. Must not import anything from the voice chat |
 | `voice/VoicePlugin` | The only class that uses the API of Simple Voice Chat, which finds it by its annotation. Records on the voice thread, checks and plays on background threads |
 | `util/CaveSpots` | Dark places in a cave from which a monster can walk to the player |
 | `haunt/StoryPlaces` | The places of the diaries (structures): one scare per place, once per server (`HauntData.places`), and the map from the first diary. The scares themselves are in `HauntDirector.placeScare()` |
@@ -132,6 +134,8 @@ The author wants a new `mod_version` in `gradle.properties` with **every** chang
 - **A distant friend must be far from everybody in the group** (`Stalking.distantFriends()`), or the trick is obvious.
 - **Voices are private.** Record only through `VoiceMemory.mayRecord()`: the player was told, did not say no, and the server allows it. Never groups or whispering, never to disk, never into a log. If this changes, the notice in both language files and the README must change too.
 - **Only `voice/VoicePlugin` may import `de.maxhenkel.voicechat`.** Any other class would crash the game when the voice chat is missing.
+- **The loudness of a player is only measured near a Listener** (`VoiceMemory.mayMeasure()`), after the notice, never in groups or for whispering, and never kept. Recording also needs a second player online. If this changes, change the notice in both languages and the README.
+- **The closed mine** has no terrain adaptation and generates after the caves. `start_jigsaw_name` makes the map point at the entrance. The Listener comes there by `StoryPlaces.tickMine()`, not by the phases.
 - **`/behindtheglass voice` is for everybody**, so every other subcommand needs `cheat(...)`.
 - **The scan is limited** to 6000 cells and runs every 30 seconds per player near home. Do not run it every tick.
 
@@ -165,7 +169,8 @@ Use a new world with cheats, survival mode, night. Monsters do not attack in cre
 13. `event silence` in the rain. In a cave `event wall_scratch`: walk along a wall, and it keeps up.
 14. `/locate structure behindtheglass:brothers_house` in a new world, then `neighbour_house` and `forest_camp`: after some seconds inside, one scare, never a second one. `eye_altar`: put in the Glass Eye at night and wait.
 15. During `event hunt_tenant`, look it in the face from more than 5 blocks: about every second one leaves.
-16. Join a dedicated server with two players: no crash on start, players together hear the same sounds, a player far away does not.
+16. `event hunt_listener`: stand still and it passes by, sprint and it comes. Throw a snowball. Talk in the voice chat while sneaking. Then `/locate structure behindtheglass:closed_mine`: it comes within a minute, also by day.
+17. Join a dedicated server with two players: no crash on start, players together hear the same sounds, a player far away does not.
 
 ## Style
 

@@ -1,6 +1,7 @@
 package dev.danya.behindtheglass.haunt;
 
 import dev.danya.behindtheglass.BehindTheGlass;
+import dev.danya.behindtheglass.util.CaveSpots;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
@@ -23,6 +24,7 @@ public final class StoryPlaces {
     static final String BROTHERS = "brothers_house";
     static final String NEIGHBOUR = "neighbour_house";
     static final String CAMP = "forest_camp";
+    static final String MINE = "closed_mine";
     private static final List<String> WITH_SCARE = List.of(BROTHERS, NEIGHBOUR, CAMP);
 
     /** Time to look around first. In checks, one per second. */
@@ -33,8 +35,36 @@ public final class StoryPlaces {
     /** Whoever is already there needs no map. */
     private static final double ALREADY_THERE = 80;
 
+    /** Seconds alone in the mine before the Listener comes, and before it comes back. */
+    private static final int MINE_FIRST = 15;
+    private static final int MINE_AGAIN = 70;
+    private static final int MINE_SPREAD = 25;
+    private static final int MINE_RETRY = 4;
+    /** Sometimes it lets you wait a little longer. */
+    private static final float MINE_CHANCE = 0.85F;
+    private static final double MINE_ALONE = 72;
+
+    /** Not once like the other places: somebody lives here. */
+    private static void tickMine(ServerPlayer player, PlayerHaunt haunt) {
+        boolean inside = CaveSpots.isDeep(player.level(), player.blockPosition()) && at(player.serverLevel(), player.blockPosition(), MINE) != null;
+        if (!inside) {
+            haunt.mineTime = -1;
+            return;
+        }
+        if (Noises.isListenerNear(player, MINE_ALONE)) {
+            haunt.mineTime = MINE_AGAIN + player.getRandom().nextInt(MINE_SPREAD);
+            return;
+        }
+        if (haunt.mineTime < 0) haunt.mineTime = MINE_FIRST + player.getRandom().nextInt(MINE_SPREAD);
+        if (haunt.mineTime-- > 0) return;
+        boolean comes = player.getRandom().nextFloat() < MINE_CHANCE;
+        haunt.mineTime = comes ? MINE_RETRY : MINE_FIRST;
+        if (comes) HauntDirector.mineHunt(player);
+    }
+
     /** Once a second. */
     static void tick(ServerPlayer player, PlayerHaunt haunt) {
+        tickMine(player, haunt);
         String place = null;
         StructureStart start = null;
         for (String name : WITH_SCARE) {

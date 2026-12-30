@@ -18,7 +18,8 @@ def vn(p,f):
 def fbm(p,f): return .5*vn(p,f)+.3*vn(p+7.3,f*2.1)+.2*vn(p+3.1,f*4.3)
 C=lambda h: np.array([int(h[i:i+2],16) for i in (0,2,4)],float)
 def mix(a,b,t): t=np.clip(t,0,1)[...,None]; return a*(1-t)+b*t
-PAL=dict(snatcher=dict(hi='8c8590',mid='4a4450',lo='1b1820',vein='3a1a2a',blood='4a1020',grime='120e14'),
+PAL=dict(listener=dict(hi='ece2d4',mid='c0b0a2',lo='7a645c',vein='8a5c6c',blood='6a1c18',grime='1c1612'),
+         snatcher=dict(hi='8c8590',mid='4a4450',lo='1b1820',vein='3a1a2a',blood='4a1020',grime='120e14'),
          tenant=dict(hi='b9b2a4',mid='8a8377',lo='4a4541',vein='4b4a5c',blood='4a1512',grime='17130f'),
          bent=dict(hi='c0a99a',mid='8f7268',lo='4b302c',vein='5a2b35',blood='5c120f',grime='1a100d'),
          knocker=dict(hi='94907c',mid='6a6858',lo='35352c',vein='3a4038',blood='55130f',grime='12120e'),
@@ -109,6 +110,11 @@ def paint(model,c,face,p,uv,wh):
             col=mix(col,dk,((V==4)&(U>0)&(U<9))*.95); col=mix(col,C('201a16'),(((V==3)|(V==5))&(U%2==1))*.95); col=mix(col,dk,((V==8)&(U>1)&(U<8))*.95); col=mix(col,C('201a16'),(((V==7)|(V==9))&(U%2==0)&(U>0)&(U<9))*.9)
         if f=='inner':
             for ex in (2,5): d=np.hypot(U-ex,(V-4)); col=mix(col,C('3a1a18'),np.clip(1.1-d*.35,0,.9))
+        if f=='blind':
+            # Skin has grown over the place where the eyes should be
+            for ex in (2,6):
+                d=np.hypot((U-ex)*.75,(V-4)*.95); col=mix(col,C(P['lo'])*.42,np.clip(1.25-d*.5,0,.92)); col=mix(col,C(P['hi']),(np.abs(d-2.6)<.5)*.4)
+            col=mix(col,C(P['vein']),((V==4)&(U!=4))*.35); col=mix(col,dk,(V>=8)*.35*(fine>.35))
         if f=='chin': col=mix(col,C(P['blood'])*.7,(fine>.45)*(1-uv[...,1])*.9)
     if f in('tenant_top','bent') and face in('e','w'): col=mix(col,C(P['lo'])*.6,np.clip((n-.45)*2,0,.5))
     col=np.clip(col*(.93+.14*fine)[...,None],0,255)

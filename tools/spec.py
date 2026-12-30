@@ -315,4 +315,39 @@ def snatcher():
         w=b.part(f'wing_{s}',(4.5*k,-8,0),(-78,0,9*k)); w.box(-1,-34,-3,2,35,2,'limb').box(-.5,-34,-1,1,34,15,'wing',g=0,at=0)
         o=w.part(f'tip_{s}',(0,-34,0),(0,0,0)); o.box(-.5,-34,-3,1,34,2,'limb').box(-.5,-34,-1,1,34,19,'wing',g=0,at=34)
     return root
-MODELS=dict(snatcher=(snatcher,256),tenant=(tenant,256),bent=(bent,256),knocker=(knocker,256),ripper=(ripper,256),mauler=(mauler,256),gallows=(gallows,512))
+def listener():
+    """No eyes. Two funnels of skin instead of ears, and arms long enough to hold a hand behind each of them."""
+    r=random.Random(61); root=P('root',(0,24,0))
+    pel=root.part('pelvis',(0,-40,2),(8,0,0)); pel.box(-5,-4,-3,10,6,6,'skin').box(-6.5,-5,-2,3,5,4,'skin',g=.1).box(3.5,-5,-2,3,5,4,'skin',g=.1)
+    for s,k in (('l',1),('r',-1)):
+        th=pel.part(f'thigh_{s}',(3.8*k,0,0),(-30,0,-4*k)); th.box(-2,-1,-2,4,21,4).box(-2.5,3,-2,5,8,4,'skin',g=-.1).box(-2.5,18,-3,5,4,5,'skin',g=-.1)
+        sh=th.part(f'shin_{s}',(0,20,0),(44,0,0)); sh.box(-1.5,0,-1.5,3,21,3,'skin',grime=.7).box(-1,2,.6,3,8,2,'skin',g=-.1)
+        ft=sh.part(f'foot_{s}',(0,20,0),(-22,0,0)); ft.box(-2.5,-1,-7,5,2,9,'skin',grime=1)
+        for i in range(4): ft.box(-2.5+i*1.3,0,-10+abs(i-1)*.7,1,1,4,'skin',g=-.05,grime=1)
+    ab=pel.part('abdomen',(0,-3,0),(16,0,0)); ab.box(-3.5,-14,-2,7,14,4,'skin',hollow=.8)
+    for i in range(4): ab.box(-1,-13+i*3.4,1.4,2,2,2,'bone',g=-.1)
+    ch=ab.part('chest',(0,-13,0),(24,0,0)); ch.box(-5,-18,-3,10,18,6,'gore',hollow=.5)
+    for i in range(6):
+        w=[14,15,14,13,12,10][i]; d=[8,9,9,8,8,7][i]; ch.box(-w/2,-17+i*2.9,-d/2,w,2,d,'skin',g=-.2,rib=1)
+    for i in range(5): ch.box(-1,-16+i*3.3,3.6,2,2,3,'bone',g=-.1)
+    ch.box(-8.5,-20,-2.5,17,3,5,'skin').box(-7.5,-18,2.4,5,9,2,'skin',g=.05).box(2.5,-18,2.4,5,9,2,'skin',g=.05)
+    nk=ch.part('neck',(0,-19,-.5),(30,0,0)); nk.box(-2,-13,-2,4,14,4,'skin').box(-3,-12,-2.4,1,12,2,'skin',g=-.05).box(2,-12,-2.4,1,12,2,'skin',g=-.05)
+    for i in range(3): nk.box(-.5,-11+i*3.6,1.4,1,2,2,'bone',g=.05)
+    hd=nk.part('head',(0,-12.5,0),(-78,0,0))
+    hd.box(-4.5,-13,-7,9,10,12,'skin',face='blind').box(-4,-14.2,-5,8,2,9,'skin').box(-3.5,-3.4,-6,7,2,8,'throat',g=-.1)
+    hd.box(-4.8,-10.8,-7.5,10,1,2,'skin',g=-.15).box(-.5,-8,-7.6,1,3,1,'skin',g=.1)
+    for x in (-3.6,-1.2,1.1,2.9): hd.box(x,-14.6,-3+r.uniform(-1,1),1,1,7,'bone',g=-.3) # the skull shows through
+    teeth(hd,[-3.5+i for i in range(7)],-3.6,-6.8,2,r)
+    jw=hd.part('jaw',(0,-3.6,3),(12,0,0)); jw.box(-4,2,-9.6,8,2,10,'skin',grime=.25,face='chin').box(-4,-1.4,-5,1,4,5,'gore').box(3,-1.4,-5,1,4,5,'gore').box(-3,1.2,-8.4,6,1,8,'throat'); teeth(jw,[-3.5+i for i in range(7)],2.4,-9.4,2,r,up=True)
+    for s,k in (('l',1),('r',-1)):
+        # The funnel opens to the front. The outer part folds
+        e=hd.part(f'ear_{s}',(4.4*k,-8.5,-1),(0,52*k,-6*k)); e.box(-.5,-7,-1,1,13,8,'skin',g=.05).box(-.5,-12,1,1,6,5,'skin',g=-.05).box(-.5+.7*k,-5,0,1,9,7,'raw',g=-.25)
+        o=e.part(f'fold_{s}',(0,0,6.6),(0,-34*k,0)); o.box(-.5,-9,0,1,16,6,'skin').box(-.5,-13,.5,1,5,3,'skin',g=-.1).box(-.5+.6*k,-7,0,1,12,5,'raw',g=-.25)
+        for i in range(3): o.box(-.5,[-7,-1,4][i],5.4,1,[3,2,3][i],2,'skin',g=-.12)
+        lb=e.part(f'lobe_{s}',(0,5.6,1),(6,0,0)); lb.box(-.5,0,-1,1,7,3,'skin',g=-.05).box(-.5,6,-.5,1,3,2,'raw',g=-.2)
+        ua=ch.part(f'arm_{s}',(8.5*k,-18,0),(-34,0,-9*k)); ua.box(-1.5,-1,-1.5,3,24,3).box(-2,-1.6,-2,4,4,4,'skin',g=.1).box(-1.5,19,-2,3,5,4,'skin',g=.2)
+        fa=ua.part(f'fore_{s}',(0,23,0),(-20,0,5*k)); fa.box(-1,0,-1.5,2,25,3,'skin',g=.2,grime=.7).box(-1.5,2,-1.5,3,8,3,'skin',g=.1)
+        h=fa.part(f'hand_{s}',(0,24.5,0),(8,0,0)); h.box(-3,0,-1,6,7,2,'skin',grime=.9); fingers(h,s,4,9,7,6.4,30)
+        t=h.part(f'thumb_{s}',(-2.8*k,1.5,-.5),(-20,0,40*k)); t.box(-.5,0,-.5,1,7,1,'skin',grime=1).box(-.5,6.4,-.5,1,2,1,'nail',g=-.2)
+    return root
+MODELS=dict(listener=(listener,256),snatcher=(snatcher,256),tenant=(tenant,256),bent=(bent,256),knocker=(knocker,256),ripper=(ripper,256),mauler=(mauler,256),gallows=(gallows,512))

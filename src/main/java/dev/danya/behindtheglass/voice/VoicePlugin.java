@@ -32,7 +32,11 @@ public class VoicePlugin implements VoicechatPlugin {
     private static final int FADE_IN = 240;
     private static final int FADE_OUT = 1920;
 
+    /** The loudness of the last packets counts, so that a key click is not a shout. */
+    private static final double SMOOTH = 0.35;
+
     private final Map<UUID, Recording> recordings = new ConcurrentHashMap<>();
+    private final Map<UUID, Ear> ears = new ConcurrentHashMap<>();
 
     @Override
     public String getPluginId() {
@@ -41,10 +45,11 @@ public class VoicePlugin implements VoicechatPlugin {
 
     @Override
     public void registerEvents(EventRegistration registration) {
-        registration.registerEvent(VoicechatServerStartedEvent.class, event -> VoiceMemory.setLink(new Speaker(event.getVoicechat(), this.recordings)));
+        registration.registerEvent(VoicechatServerStartedEvent.class, event -> VoiceMemory.setLink(new Speaker(event.getVoicechat(), this.recordings, this.ears)));
         registration.registerEvent(VoicechatServerStoppedEvent.class, event -> {
             VoiceMemory.setLink(null);
             this.recordings.clear();
+            this.ears.keySet().forEach(id -> closeEar(this.ears, id));
         });
         registration.registerEvent(MicrophonePacketEvent.class, this::onMicrophone);
     }
@@ -58,16 +63,54 @@ public class VoicePlugin implements VoicechatPlugin {
         private boolean goesOn;
     }
 
+    /** Measures how loud somebody is, for the Listener. The sound itself is thrown away at once. */
+    private static final class Ear {
+        private final OpusDecoder decoder;
+        private double level;
+        private boolean closed;
+
+        private Ear(OpusDecoder decoder) {
+            this.decoder = decoder;
+        }
+    }
+
+    private void measure(VoicechatServerApi api, UUID id, byte[] data) {
+        Ear ear = this.ears.computeIfAbsent(id, key -> new Ear(api.createDecoder()));
+        synchronized (ear) {
+            if (ear.closed) return;
+            if (data.length == 0) {
+                ear.level = 0;
+                return;
+            }
+            short[] frame = ear.decoder.decode(data);
+            if (frame == null || frame.length < FRAME_SAMPLES) return;
+            ear.level += (loudness(frame, 0) - ear.level) * SMOOTH;
+            if (ear.level >= VoiceMemory.MIN_LOUDNESS) VoiceMemory.loud(id, ear.level / VoiceMemory.MIN_LOUDNESS);
+        }
+    }
+
+    private static void closeEar(Map<UUID, Ear> ears, UUID id) {
+        Ear ear = ears.remove(id);
+        if (ear == null) return;
+        synchronized (ear) {
+            ear.closed = true;
+            ear.decoder.close();
+        }
+    }
+
     private void onMicrophone(MicrophonePacketEvent event) {
         VoicechatConnection sender = event.getSenderConnection();
         if (sender == null || event.isCancelled()) return;
         UUID id = sender.getPlayer().getUuid();
         // Whoever whispers or talks in a group does not want everybody to hear it.
-        if (!VoiceMemory.mayRecord(id) || sender.isInGroup() || event.getPacket().isWhispering()) {
+        boolean secret = sender.isInGroup() || event.getPacket().isWhispering();
+        byte[] data = event.getPacket().getOpusEncodedData();
+        if (secret || !VoiceMemory.mayMeasure(id)) closeEar(this.ears, id);
+        else this.measure(event.getVoicechat(), id, data);
+        if (secret || !VoiceMemory.mayRecord(id)) {
             this.recordings.remove(id);
             return;
         }
-        byte[] data = event.getPacket().getOpusEncodedData();
         long now = System.currentTimeMillis();
         Recording recording = this.recordings.computeIfAbsent(id, key -> new Recording());
         synchronized (recording) {
@@ -125,12 +168,14 @@ public class VoicePlugin implements VoicechatPlugin {
     private static final class Speaker implements VoiceMemory.Link {
         private final VoicechatServerApi api;
         private final Map<UUID, Recording> recordings;
+        private final Map<UUID, Ear> ears;
         private final Map<AudioPlayer, UUID> playing = new ConcurrentHashMap<>();
         private final Set<UUID> silenced = ConcurrentHashMap.newKeySet();
 
-        private Speaker(VoicechatServerApi api, Map<UUID, Recording> recordings) {
+        private Speaker(VoicechatServerApi api, Map<UUID, Recording> recordings, Map<UUID, Ear> ears) {
             this.api = api;
             this.recordings = recordings;
+            this.ears = ears;
         }
 
         @Override
@@ -171,6 +216,7 @@ public class VoicePlugin implements VoicechatPlugin {
         @Override
         public void stop(UUID speaker) {
             this.recordings.remove(speaker);
+            closeEar(this.ears, speaker);
             this.silenced.add(speaker);
             this.playing.forEach((player, id) -> {
                 if (id.equals(speaker)) player.stopPlaying();

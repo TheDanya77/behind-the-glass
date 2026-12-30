@@ -89,7 +89,7 @@ shapeless('diary_5',[m+'book',P,P,P,G,m+'ender_pearl'],P)
 def pool(item,lo,hi,chance=1):
     c=[{'condition':'minecraft:killed_by_player'}]+([{'condition':'minecraft:random_chance','chance':chance}] if chance<1 else [])
     return {'rolls':1,'entries':[{'type':'minecraft:item','name':item,'functions':[{'function':'minecraft:set_count','count':{'type':'minecraft:uniform','min':lo,'max':hi}},{'function':'minecraft:enchanted_count_increase','enchantment':'minecraft:looting','count':{'type':'minecraft:uniform','min':0,'max':1}}]}],'conditions':c}
-for who,lo,hi in (('tenant',1,2),('bent',1,2),('knocker',1,2),('ripper',1,2),('snatcher',2,3),('mauler',2,3),('gallows',6,9)):
+for who,lo,hi in (('tenant',1,2),('bent',1,2),('knocker',1,2),('ripper',1,2),('snatcher',2,3),('listener',2,3),('mauler',2,3),('gallows',6,9)):
     pools=[pool(G,lo,hi),pool(P,1,1,.5) if who!='gallows' else pool(P,3,3)]
     if who=='mauler': pools.append(pool(M+'mauler_claw',1,2))
     write(D+f'behindtheglass/loot_table/entities/{who}.json',{'type':'minecraft:entity','pools':pools,'random_sequence':M+'entities/'+who})

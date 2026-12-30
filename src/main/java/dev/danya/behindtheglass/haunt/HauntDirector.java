@@ -310,6 +310,8 @@ public final class HauntDirector {
             weights.put(HauntEvent.HUNT_RIPPER, phase == 4 ? 7 : 1);
             weights.put(HauntEvent.HUNT_SNATCHER, phase == 4 ? 7 : 1);
             if (phase == 4) weights.put(HauntEvent.HUNT_MAULER, 6);
+            // In a cave there is nothing to see anyway.
+            weights.put(HauntEvent.HUNT_LISTENER, inCave(player, haunt) ? hunt + 5 : phase == 4 ? 7 : 1);
             // Rare. It flattens whatever it walks over.
             if (phase == 4) weights.put(HauntEvent.HUNT_GALLOWS, 2);
             if (inside) weights.put(HauntEvent.HUNT_KNOCKER, hunt);
@@ -377,6 +379,7 @@ public final class HauntDirector {
             case HUNT_RIPPER -> huntFromDark(attempt, player, ModRegistry.RIPPER.get());
             case HUNT_MAULER -> huntFromDark(attempt, player, ModRegistry.MAULER.get());
             case HUNT_SNATCHER -> huntFromDark(attempt, player, ModRegistry.SNATCHER.get());
+            case HUNT_LISTENER -> huntFromDark(attempt, player, ModRegistry.LISTENER.get());
             case HUNT_GALLOWS -> huntGallows(attempt, player);
         };
         if (done && event.isHunt()) {
@@ -853,6 +856,11 @@ public final class HauntDirector {
         } finally {
             inStoryPlace = false;
         }
+    }
+
+    /** The Listener lives in the closed mine. It comes out of the dark there at any time of the day. */
+    static boolean mineHunt(ServerPlayer player) {
+        return huntFromCave(new EventAttempt(player, false), player, ModRegistry.LISTENER.get());
     }
 
     /** Three knocks from outside, where there is no door any more. */

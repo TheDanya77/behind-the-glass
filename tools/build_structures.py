@@ -26,8 +26,11 @@ class Build:
     def bed(s,x,y,z,color,facing='south'):
         dx,dz=dict(south=(0,1),north=(0,-1),east=(1,0),west=(-1,0))[facing]
         for part,k in (('foot',0),('head',1)): s.set(x+dx*k,y,z+dz*k,color+'_bed',{'id':m+'bed'},facing=facing,part=part,occupied=False)
-    def save(s,n):
+    def save(s,n,half=None):
+        """half: the middle of the template is x 0, z 0, and it reaches this far. The game takes the height of the ground from the middle."""
         lo=[min(p[i] for p in s.b) for i in range(3)]; size=[max(p[i] for p in s.b)-lo[i]+1 for i in range(3)]; palette=[]; blocks=[]
+        if half:
+            assert all(abs(p[i])<=half for p in s.b for i in (0,2)); lo[0]=lo[2]=-half; size[0]=size[2]=2*half+1
         for (x,y,z),(block,props,nbt) in sorted(s.b.items(),key=lambda e:(e[0][1],e[0][2],e[0][0])):
             state={'Name':block,**({'Properties':props} if props else {})}
             if state not in palette: palette.append(state)
@@ -133,7 +136,103 @@ def eye_altar():
     for x,z,n in ((c-1,c-1,3),(c+1,c+1,2),(c+1,c-1,1)): s.set(x,G+2,z,'black_candle',candles=n,lit=False,waterlogged=False)
     s.chest(c-3,G+1,c+2,'eye_altar',facing='east')
     s.save('eye_altar')
-for f in (brothers_house,neighbour_house,forest_camp,eye_altar): f()
+MINE_DEPTH=26 # Layers below the grass
+def closed_mine():
+    """A shed over a stair, a level with a loop to get away in, and a second one below it. The Listener has to get everywhere on foot."""
+    s=Build(5); r=s.r; air=set(); ramps={}
+    def dig(x0,y0,z0,x1,y1,z1):
+        for x in range(min(x0,x1),max(x0,x1)+1):
+            for y in range(y0,y1+1):
+                for z in range(min(z0,z1),max(z0,z1)+1): air.add((x,y,z))
+    def stair(xs,y,z,up): # up: the side where it goes up
+        for x in xs: ramps[x,y,z]=up
+        dig(xs[0],y+1,z,xs[-1],y+4,z)
+    A,B=-13,-24 # Floors of the two levels
+    for i in range(6): stair((-1,0),-i,2+i,'north')
+    dig(-1,-5,8,3,-2,10)
+    for i in range(6): stair((2,3),-7-i,7-i,'south')
+    dig(-20,A+1,-1,20,A+3,1)                                                   # Main tunnel of the upper level
+    dig(-12,A+1,-18,-10,A+3,-2); dig(-12,A+1,-18,10,A+3,-16); dig(8,A+1,-18,10,A+3,-2)   # The loop behind it
+    dig(-20,A+1,2,-18,A+3,15); dig(-22,A+1,16,-16,A+4,22)                      # Store
+    for i in range(10): stair((18,19,20),A-1-i,3+i,'north')
+    dig(18,A+1,2,20,A+3,2); dig(-10,B+1,13,20,B+3,15)                          # Main tunnel of the lower level
+    dig(14,B+1,16,16,B+3,25); dig(-9,B+1,23,16,B+3,25); dig(-9,B+1,16,-7,B+3,22)
+    dig(-24,B+1,8,-11,B+6,21)                                                  # The heart
+    # A shell around everything, so that no cave, water or lava comes in. Whatever is further away stays as it was
+    rock=lambda y: r.choice(['stone']*6+['andesite','cobblestone'] if y>B+5 else ['stone']*3+['tuff','cobbled_deepslate','andesite'])
+    for x,y,z in air:
+        for dx in (-1,0,1):
+            for dy in (-1,0,1):
+                for dz in (-1,0,1):
+                    p=(x+dx,y+dy,z+dz)
+                    if p not in air and p not in s.b and p[1]<0: s.set(*p,rock(p[1]) if p[1]<-3 else 'dirt')
+    # The yard
+    for x in range(-7,7):
+        for z in range(-6,12):
+            d=((x+.5)**2+((z-3)*.9)**2)**.5
+            if d>6.8-r.random(): continue
+            for y in range(-4,1):
+                if (x,y,z) not in air: s.set(x,y,z,'dirt' if y<0 else r.choice(['grass_block','coarse_dirt','coarse_dirt','cobblestone']))
+            for y in range(1,7): s.set(x,y,z,'air')
+    for p in air: s.set(*p,'air')
+    for (x,y,z),up in ramps.items(): s.set(x,y,z,r.choice(['cobblestone_stairs','cobblestone_stairs','mossy_cobblestone_stairs']) if y>A else 'cobbled_deepslate_stairs',facing=up,half='bottom',shape='straight',waterlogged=False)
+    # The shed
+    for x in range(-3,3):
+        for z in range(0,9):
+            edge=x in (-3,2) or z in (0,8)
+            if edge:
+                for y in (1,2,3): s.set(x,y,z,r.choice(['spruce_planks']*5+['dark_oak_planks']))
+            if (x,0,z) not in air and (x,0,z) not in ramps: s.set(x,0,z,'coarse_dirt' if not edge else 'cobblestone')
+            s.set(x,4,z,'dark_oak_slab',type='bottom',waterlogged=False)
+    for x,z in ((-3,0),(2,0),(-3,8),(2,8)): s.fill(x,1,z,x,3,z,'spruce_log',axis='y')
+    for x in range(-4,4): s.set(x,4,-1,'dark_oak_slab',type='bottom',waterlogged=False)
+    # Nailed shut, from the outside
+    s.fill(-1,1,0,0,2,0,'air')
+    for x,y,b in ((-1,1,'oak'),(0,1,'spruce'),(-1,2,'spruce'),(0,2,'oak')): s.set(x,y,-1,b+'_trapdoor',facing='north',half='bottom',open=True,powered=False,waterlogged=False)
+    s.fill(-1,1,0,0,1,0,'oak_planks'); s.set(-1,2,0,'cobweb')
+    text=[json.dumps({'translate':f'sign.behindtheglass.mine.{i}'}) for i in range(1,5)]
+    s.set(2,1,-2,'oak_sign',{'id':m+'sign','front_text':{'messages':text}},rotation=8,waterlogged=False)
+    s.set(-3,1,-2,'barrel',{'id':m+'barrel'},facing='up',open=False); s.set(-4,1,-1,'cobweb')
+    # Timber, narrow enough to be uneasy
+    def frame(x,y,z,along):
+        for k in (-1,1):
+            q=(x,z+k) if along=='x' else (x+k,z)
+            for h in (1,2): s.set(q[0],y+h,q[1],'oak_fence',north=False,south=False,east=False,west=False,waterlogged=False)
+        for k in (-1,0,1):
+            q=(x,z+k) if along=='x' else (x+k,z); s.set(q[0],y+3,q[1],'oak_log' if k else 'oak_planks',**({'axis':'z' if along=='x' else 'x'} if k else {}))
+    frames=[(x,A,0,'x') for x in (-17,-7,-2,6,13)]+[(x,A,-17,'x') for x in (-6,0,5)]+[(-11,A,z,'z') for z in (-6,-12)]+[(9,A,z,'z') for z in (-5,-13)]+[(-19,A,z,'z') for z in (5,11)]
+    frames+=[(x,B,14,'x') for x in (12,5,-1,-6)]+[(x,B,24,'x') for x in (9,3,-4)]+[(15,B,19,'z'),(-8,B,19,'z')]
+    for f in frames: frame(*f)
+    taken={(f[0]+(k if f[3]=='z' else 0),f[1]+1,f[2]+(k if f[3]=='x' else 0)) for f in frames for k in (-1,0,1)}
+    # Old boards that give way, each next to a bell. Everybody steps on them, the Listener too
+    for x,y,z,bx,bz,f in ((-14,A,0,-14,1,'east'),(9,A,-9,10,-9,'north'),(1,A,-17,1,-18,'east'),(15,A,0,15,-1,'east'),(9,B,14,9,15,'east'),(-8,B,17,-7,17,'north'),(-9,B,14,-9,13,'east')):
+        s.set(x,y+1,z,'oak_pressure_plate',powered=False); s.set(bx,y+1,bz,'bell',{'id':m+'bell'},attachment='floor',facing=f,powered=False); taken|={(x,y+1,z),(bx,y+1,bz)}
+    # Rails with gaps. Somebody laid carpets over the worst places
+    def line(xs,y,zs,shape):
+        for x in xs:
+            for z in zs:
+                if (x,y+1,z) in taken or r.random()<.38: continue
+                if r.random()<.16: s.set(x,y+1,z,r.choice(['gray_carpet','brown_carpet']))
+                else: s.set(x,y+1,z,'rail',shape=shape,waterlogged=False)
+    line(range(-20,18),A,[0],'east_west'); line([-11],A,range(-15,-1),'north_south'); line([9],A,range(-15,-1),'north_south')
+    line(range(-6,18),B,[14],'east_west'); line(range(-6,14),B,[24],'east_west')
+    for x,y,z in air:
+        if y in (A+3,B+3) and (x,y,z) in s.b and s.b[x,y,z][0]==m+'air' and (x,y+1,z) not in air and r.random()<.035: s.set(x,y,z,'cobweb')
+    # Store: what they left behind when they ran
+    s.chest(-21,A+1,21,'closed_mine_store',facing='east'); s.set(-17,A+1,21,'barrel',{'id':m+'barrel'},facing='up',open=False); s.set(-16,A+1,21,'barrel',{'id':m+'barrel'},facing='up',open=False)
+    s.set(-16,A+2,21,'barrel',{'id':m+'barrel'},facing='west',open=True); s.set(-22,A+1,17,'crafting_table'); s.set(-20,A+1,18,'gray_carpet'); s.set(-19,A+1,18,'gray_carpet'); s.set(-16,A+1,17,'coal_block')
+    # The heart: pillars and rubble to walk around, and at the far end a bed of blankets
+    for x,z in ((-15,11),(-20,11),(-15,18),(-20,18)): s.fill(x,B+1,z,x,B+6,z,'stripped_oak_log',axis='y')
+    for x,z,h in ((-17,14,2),(-18,15,1),(-17,15,1),(-13,20,2),(-14,20,1),(-23,9,2),(-22,9,1),(-13,9,1),(-21,15,1)):
+        s.fill(x,B+1,z,x,B+h,z,['cobbled_deepslate','cobblestone','tuff'])
+    for x,z,c in ((-23,14,'red'),(-23,15,'red'),(-22,14,'blue'),(-22,13,'blue'),(-23,13,'gray'),(-22,16,'gray')): s.set(x,B+1,z,c+'_carpet')
+    s.chest(-24,B+1,14,'closed_mine',facing='east'); s.set(-24,B+1,13,'black_candle',candles=3,lit=False,waterlogged=False); s.set(-24,B+1,16,'bone_block',axis='x')
+    # The map marks the place of this block, so it has to be the entrance and not a corner of the tunnels
+    s.set(0,0,0,'jigsaw',{'id':m+'jigsaw','name':M+'middle','target':m+'empty','pool':m+'empty','joint':'rollable','final_state':m+'cobblestone'},orientation='up_north')
+    low=min(p[1] for p in s.b); assert low>=-MINE_DEPTH,low
+    s.set(-24,-MINE_DEPTH,14,'stone') # Fixes the depth of the lowest layer
+    s.save('closed_mine',27)
+for f in (brothers_house,neighbour_house,forest_camp,eye_altar,closed_mine): f()
 
 # ---------------------------------------------------------------- where they generate
 def write(p,o):
@@ -141,12 +240,16 @@ def write(p,o):
 WOODS=['#minecraft:is_forest','#minecraft:is_taiga']; OPEN=WOODS+[m+b for b in ('plains','sunflower_plains','meadow','snowy_plains','savanna')]
 # name, biomes, spacing, separation (in chunks), salt, terrain
 for n,biomes,spacing,separation,salt,terrain in (('brothers_house',OPEN,28,12,781204331,'beard_thin'),('neighbour_house',OPEN,32,14,781204332,'beard_thin'),
-        ('forest_camp',WOODS,26,10,781204333,'beard_thin'),('eye_altar',OPEN,40,18,781204334,'beard_thin')):
+        ('forest_camp',WOODS,26,10,781204333,'beard_thin'),('eye_altar',OPEN,40,18,781204334,'beard_thin'),('closed_mine',OPEN,38,16,781204335,'none')):
+    mine=n=='closed_mine'
     write(D+f'tags/worldgen/biome/has_structure/{n}.json',{'values':biomes})
     write(D+f'tags/worldgen/structure/{n}.json',{'values':[M+n]})
     write(D+f'worldgen/template_pool/{n}.json',{'fallback':m+'empty','elements':[{'weight':1,'element':{'element_type':m+'single_pool_element','location':M+n,'processors':m+'empty','projection':'rigid'}}]})
-    write(D+f'worldgen/structure/{n}.json',{'type':m+'jigsaw','biomes':f'#{M}has_structure/{n}','step':'surface_structures','spawn_overrides':{},'terrain_adaptation':terrain,'start_pool':M+n,'size':1,
-        'start_height':{'absolute':0},'project_start_to_heightmap':'WORLD_SURFACE_WG','max_distance_from_center':80,'use_expansion_hack':False})
+    write(D+f'worldgen/structure/{n}.json',{'type':m+'jigsaw','biomes':f'#{M}has_structure/{n}','step':'underground_structures' if mine else 'surface_structures',
+        # Nothing else lives in the mine, so every sound in it means something
+        'spawn_overrides':{'monster':{'bounding_box':'full','spawns':[]}} if mine else {},'terrain_adaptation':terrain,'start_pool':M+n,'size':1,
+        'start_height':{'absolute':-MINE_DEPTH if mine else 0},'project_start_to_heightmap':'WORLD_SURFACE_WG','max_distance_from_center':80,'use_expansion_hack':False,
+        **({'start_jigsaw_name':M+'middle','liquid_settings':'ignore_waterlogging'} if mine else {})})
     write(D+f'worldgen/structure_set/{n}.json',{'structures':[{'structure':M+n,'weight':1}],'placement':{'type':m+'random_spread','spacing':spacing,'separation':separation,'salt':salt}})
 
 # ---------------------------------------------------------------- chests. Every place leads to the next one
@@ -159,7 +262,10 @@ FOOD=[item(m+'bread',1,3,6),item(m+'coal',2,6,6),item(m+'torch',3,9,6),item(m+'i
 for n,pools in dict(brothers_house=[one(item(M+'diary_1')),map_to('neighbour_house'),one(item(P)),some(3,6,*FOOD,item(m+'glass_pane',1,4,4),item(m+'feather',1,2,3))],
         neighbour_house=[one(item(M+'diary_2')),map_to('forest_camp'),one(item(P)),some(3,6,*FOOD,item(m+'iron_axe',weight=2),item(m+'oak_door',weight=3))],
         forest_camp=[one(item(M+'diary_3')),map_to('eye_altar'),one(item(G,1,2)),some(3,6,*FOOD,item(m+'arrow',3,9,5),item(m+'amethyst_shard',1,3,3))],
-        eye_altar=[one(item(M+'diary_4')),one(item(M+'glass_eye')),one(item(G,1,3)),some(2,4,item(m+'bone',2,5,5),item(m+'ender_pearl',1,2,3),item(m+'gold_ingot',1,3,3),item(P,weight=3))]).items():
+        eye_altar=[one(item(M+'diary_4')),map_to('closed_mine'),one(item(M+'glass_eye')),one(item(G,1,3)),some(2,4,item(m+'bone',2,5,5),item(m+'ender_pearl',1,2,3),item(m+'gold_ingot',1,3,3),item(P,weight=3))],
+        # Wool to walk on and snowballs to throw: both help against something that only hears
+        closed_mine_store=[one(item(m+'snowball',4,8)),one(item(m+'gray_wool',6,12)),some(3,5,*FOOD,item(m+'iron_pickaxe',weight=2),item(m+'gunpowder',1,3,2))],
+        closed_mine=[one(item(M+'diary_5')),one(item(G,2,4)),one(item(P,1,2)),some(2,4,item(m+'diamond',1,3,3),item(m+'gold_ingot',2,5,4),item(m+'amethyst_shard',2,5,3),item(m+'totem_of_undying',weight=1))]).items():
     write(D+f'loot_table/chests/{n}.json',{'type':m+'chest','pools':pools,'random_sequence':M+'chests/'+n})
 
 # ---------------------------------------------------------------- the altar block

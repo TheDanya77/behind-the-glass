@@ -42,7 +42,7 @@ public final class VoiceMemory {
     /** After a pause this long, somebody has finished a thought. */
     private static final int PAUSE_FRAMES = 20;
     /** Loudness out of 32768. Below it there is only the noise of the room. */
-    private static final double MIN_LOUDNESS = 500;
+    static final double MIN_LOUDNESS = 500;
     private static final double QUIET = 0.1;
 
     private static final int MAX_CLIPS = 8;
@@ -80,6 +80,11 @@ public final class VoiceMemory {
     record Clip(UUID speaker, List<byte[]> frames, int start, int end, long time) {}
 
     @Nullable private static volatile Link link;
+    /** Players near a Listener. Only their loudness is measured, and nothing of it is kept. */
+    private static volatile Set<UUID> listenedTo = Set.of();
+    private static final Map<UUID, Double> LOUDEST = new HashMap<>();
+    /** Alone there is nobody who could hear a phrase again, so none is remembered. */
+    private static volatile boolean company;
     private static final Set<UUID> ALLOWED = new HashSet<>();
     private static final Map<UUID, List<Clip>> CLIPS = new HashMap<>();
     private static final Map<UUID, Long> LAST_SPOKE = new HashMap<>();
@@ -107,14 +112,18 @@ public final class VoiceMemory {
         LAST_SPOKE.clear();
         NEWEST.clear();
         LAST_WORDS.clear();
+        LOUDEST.clear();
+        listenedTo = Set.of();
+        company = false;
     }
 
     // ------------------------------------------------------------------ permission
 
-    /** Nothing is recorded before the player was told about it. */
+    /** Nothing is recorded or measured before the player was told about it. */
     public static void tick(ServerPlayer player, PlayerHaunt haunt) {
+        company = player.server.getPlayerList().getPlayerCount() > 1;
         if (haunt.voiceOff || !isEnabled() || !isConnected(player)) return;
-        if (player.server.getPlayerList().getPlayerCount() < 2 || !allow(player.getUUID())) return;
+        if (!allow(player.getUUID())) return;
         Component off = Component.translatable("chat.behindtheglass.voice.turn_off").withStyle(style -> style.withColor(ChatFormatting.RED).withUnderlined(true)
                 .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/behindtheglass voice off")));
         player.sendSystemMessage(Component.translatable("chat.behindtheglass.voice.notice", off).withStyle(ChatFormatting.GRAY));
@@ -140,13 +149,34 @@ public final class VoiceMemory {
             LAST_SPOKE.remove(player);
             NEWEST.remove(player);
             LAST_WORDS.remove(player);
+            LOUDEST.remove(player);
         }
         Link current = link;
         if (current != null) current.stop(player);
     }
 
     static synchronized boolean mayRecord(UUID player) {
-        return ALLOWED.contains(player) && isEnabled();
+        return company && ALLOWED.contains(player) && isEnabled();
+    }
+
+    // ------------------------------------------------------------------ how loud somebody is, for the Listener
+
+    static synchronized boolean mayMeasure(UUID player) {
+        return listenedTo.contains(player) && ALLOWED.contains(player) && isEnabled();
+    }
+
+    /** @param loudness 1 for the quietest thing that still counts as speaking */
+    static synchronized void loud(UUID player, double loudness) {
+        if (mayMeasure(player)) LOUDEST.merge(player, loudness, Math::max);
+    }
+
+    /** The loudest moment of everybody since the last call. From now on, only these players are measured. */
+    public static synchronized Map<UUID, Double> takeVoices(Set<UUID> near) {
+        listenedTo = Set.copyOf(near);
+        if (LOUDEST.isEmpty()) return Map.of();
+        Map<UUID, Double> voices = Map.copyOf(LOUDEST);
+        LOUDEST.clear();
+        return voices;
     }
 
     // ------------------------------------------------------------------ remembering

@@ -19,6 +19,8 @@ public enum Action {
     HUNT,
     /** The Tenant stops when somebody looks at it. */
     FROZEN,
+    /** The Listener stands still, a hand behind each ear. */
+    LISTEN,
     /** The False Friend stops looking like a player. */
     TRANSFORM,
     WINDUP,

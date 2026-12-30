@@ -3,6 +3,7 @@ package dev.danya.behindtheglass;
 import dev.danya.behindtheglass.entity.BentEntity;
 import dev.danya.behindtheglass.entity.GallowsEntity;
 import dev.danya.behindtheglass.entity.KnockerEntity;
+import dev.danya.behindtheglass.entity.ListenerEntity;
 import dev.danya.behindtheglass.entity.MaulerEntity;
 import dev.danya.behindtheglass.entity.MimicEntity;
 import dev.danya.behindtheglass.entity.RipperEntity;
@@ -67,6 +68,9 @@ public final class ModRegistry {
     public static final DeferredHolder<EntityType<?>, EntityType<SnatcherEntity>> SNATCHER = ENTITIES.register("snatcher",
             () -> EntityType.Builder.of(SnatcherEntity::new, MobCategory.MONSTER).sized(0.6F, 1.95F).eyeHeight(1.6F)
                     .clientTrackingRange(10).updateInterval(1).build("snatcher"));
+    public static final DeferredHolder<EntityType<?>, EntityType<ListenerEntity>> LISTENER = ENTITIES.register("listener",
+            () -> EntityType.Builder.of(ListenerEntity::new, MobCategory.MONSTER).sized(0.6F, 1.95F).eyeHeight(1.7F)
+                    .clientTrackingRange(10).updateInterval(1).build("listener"));
     public static final DeferredHolder<EntityType<?>, EntityType<MimicEntity>> MIMIC = ENTITIES.register("mimic",
             () -> EntityType.Builder.<MimicEntity>of(MimicEntity::new, MobCategory.MONSTER).sized(0.6F, 1.95F).eyeHeight(1.62F)
                     .clientTrackingRange(10).updateInterval(1).build("mimic"));
@@ -95,6 +99,9 @@ public final class ModRegistry {
     public static final DeferredHolder<SoundEvent, SoundEvent> MAULER_HOWL = sound("mauler_howl");
     public static final DeferredHolder<SoundEvent, SoundEvent> WING = sound("wing");
     public static final DeferredHolder<SoundEvent, SoundEvent> SNATCHER_CALL = sound("snatcher_call");
+    public static final DeferredHolder<SoundEvent, SoundEvent> LISTENER_STEP = sound("listener_step");
+    public static final DeferredHolder<SoundEvent, SoundEvent> LISTENER_CLICK = sound("listener_click");
+    public static final DeferredHolder<SoundEvent, SoundEvent> LISTENER_HEAR = sound("listener_hear");
     public static final DeferredHolder<SoundEvent, SoundEvent> GALLOWS_STEP = sound("gallows_step");
     public static final DeferredHolder<SoundEvent, SoundEvent> GALLOWS_CALL = sound("gallows_call");
     public static final DeferredHolder<SoundEvent, SoundEvent> GALLOWS_REACH = sound("gallows_reach");
@@ -114,6 +121,7 @@ public final class ModRegistry {
     public static final DeferredHolder<SoundEvent, SoundEvent> SCARE_RIPPER = sound("scare_ripper");
     public static final DeferredHolder<SoundEvent, SoundEvent> SCARE_MAULER = sound("scare_mauler");
     public static final DeferredHolder<SoundEvent, SoundEvent> SCARE_SNATCHER = sound("scare_snatcher");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SCARE_LISTENER = sound("scare_listener");
     public static final DeferredHolder<SoundEvent, SoundEvent> SCARE_GALLOWS = sound("scare_gallows");
     public static final DeferredHolder<SoundEvent, SoundEvent> STINGER = sound("stinger");
     public static final DeferredHolder<SoundEvent, SoundEvent> VANISH = sound("vanish");
@@ -131,6 +139,8 @@ public final class ModRegistry {
             () -> new DeferredSpawnEggItem(MAULER, 0x151517, 0xC81A14, new Item.Properties()));
     public static final DeferredItem<Item> SNATCHER_EGG = ITEMS.register("snatcher_spawn_egg",
             () -> new DeferredSpawnEggItem(SNATCHER, 0x4A4450, 0xC8323A, new Item.Properties()));
+    public static final DeferredItem<Item> LISTENER_EGG = ITEMS.register("listener_spawn_egg",
+            () -> new DeferredSpawnEggItem(LISTENER, 0xCFC4B4, 0x6D1A14, new Item.Properties()));
     public static final DeferredItem<Item> GALLOWS_EGG = ITEMS.register("gallows_spawn_egg",
             () -> new DeferredSpawnEggItem(GALLOWS, 0x2C2822, 0xE8C860, new Item.Properties()));
 
@@ -151,9 +161,9 @@ public final class ModRegistry {
         ITEMS.registerSimpleBlockItem(EYE_ALTAR);
         ITEMS.registerSimpleBlockItem(GLASS_WARD);
     }
-    private static final int DIARY_PAGES = 4;
-    public static final List<DeferredItem<Item>> DIARIES = IntStream.rangeClosed(1, 5)
-            .mapToObj(volume -> ITEMS.<Item>register("diary_" + volume, () -> new DiaryItem(volume, DIARY_PAGES))).toList();
+    private static final int[] DIARY_PAGES = {4, 4, 4, 4, 6};
+    public static final List<DeferredItem<Item>> DIARIES = IntStream.rangeClosed(1, DIARY_PAGES.length)
+            .mapToObj(volume -> ITEMS.<Item>register("diary_" + volume, () -> new DiaryItem(volume, DIARY_PAGES[volume - 1]))).toList();
 
     static {
         TABS.register("main", () -> CreativeModeTab.builder()
@@ -176,6 +186,7 @@ public final class ModRegistry {
                     out.accept(RIPPER_EGG.get());
                     out.accept(MAULER_EGG.get());
                     out.accept(SNATCHER_EGG.get());
+                    out.accept(LISTENER_EGG.get());
                     out.accept(GALLOWS_EGG.get());
                 })
                 .build());
@@ -207,6 +218,7 @@ public final class ModRegistry {
         event.put(RIPPER.get(), RipperEntity.createAttributes().build());
         event.put(MAULER.get(), MaulerEntity.createAttributes().build());
         event.put(SNATCHER.get(), SnatcherEntity.createAttributes().build());
+        event.put(LISTENER.get(), ListenerEntity.createAttributes().build());
         event.put(GALLOWS.get(), GallowsEntity.createAttributes().build());
     }
 

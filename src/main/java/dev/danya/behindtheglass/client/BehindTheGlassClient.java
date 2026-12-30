@@ -8,6 +8,8 @@ import dev.danya.behindtheglass.client.model.GallowsGeometry;
 import dev.danya.behindtheglass.client.model.GallowsModel;
 import dev.danya.behindtheglass.client.model.KnockerGeometry;
 import dev.danya.behindtheglass.client.model.KnockerModel;
+import dev.danya.behindtheglass.client.model.ListenerGeometry;
+import dev.danya.behindtheglass.client.model.ListenerModel;
 import dev.danya.behindtheglass.client.model.MaulerGeometry;
 import dev.danya.behindtheglass.client.model.MaulerModel;
 import dev.danya.behindtheglass.client.model.RipperGeometry;
@@ -37,6 +39,7 @@ public class BehindTheGlassClient {
     private static final ModelLayerLocation RIPPER = new ModelLayerLocation(BehindTheGlass.id("ripper"), "main");
     private static final ModelLayerLocation MAULER = new ModelLayerLocation(BehindTheGlass.id("mauler"), "main");
     private static final ModelLayerLocation SNATCHER = new ModelLayerLocation(BehindTheGlass.id("snatcher"), "main");
+    private static final ModelLayerLocation LISTENER = new ModelLayerLocation(BehindTheGlass.id("listener"), "main");
     private static final ModelLayerLocation GALLOWS = new ModelLayerLocation(BehindTheGlass.id("gallows"), "main");
 
     public BehindTheGlassClient(IEventBus modBus, ModContainer container) {
@@ -55,6 +58,7 @@ public class BehindTheGlassClient {
         event.registerLayerDefinition(RIPPER, RipperGeometry::create);
         event.registerLayerDefinition(MAULER, MaulerGeometry::create);
         event.registerLayerDefinition(SNATCHER, SnatcherGeometry::create);
+        event.registerLayerDefinition(LISTENER, ListenerGeometry::create);
         event.registerLayerDefinition(GALLOWS, GallowsGeometry::create);
     }
 
@@ -66,6 +70,7 @@ public class BehindTheGlassClient {
         event.registerEntityRenderer(ModRegistry.RIPPER.get(), context -> new HauntRenderer<>(context, new RipperModel(context.bakeLayer(RIPPER)), "ripper", 0.8F));
         event.registerEntityRenderer(ModRegistry.MAULER.get(), context -> new HauntRenderer<>(context, new MaulerModel(context.bakeLayer(MAULER)), "mauler", 1.0F));
         event.registerEntityRenderer(ModRegistry.SNATCHER.get(), context -> new SnatcherRenderer(context, new SnatcherModel(context.bakeLayer(SNATCHER))));
+        event.registerEntityRenderer(ModRegistry.LISTENER.get(), context -> new HauntRenderer<>(context, new ListenerModel(context.bakeLayer(LISTENER)), "listener", 0.4F));
         event.registerEntityRenderer(ModRegistry.GALLOWS.get(), context -> new HauntRenderer<>(context, new GallowsModel(context.bakeLayer(GALLOWS)), "gallows", 0, 16 / GallowsModel.UNITS_PER_BLOCK));
     }
 }
