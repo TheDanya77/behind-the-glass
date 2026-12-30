@@ -11,8 +11,6 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -57,8 +55,6 @@ public class SnatcherEntity extends HauntEntity implements Grip.Holder {
     private static final int MISS_COOLDOWN = 80;
     private static final float STRUGGLE_DAMAGE = 10;
     private static final float SLIP_PRESSES = 9;
-    /** For those who are freed by a hit. Those who slip out alone fall, only not from the full height. */
-    private static final int SAVED_SLOW_FALL = 300;
 
     private static final float WEAK = 0.5F;
     private static final double GLIDE_DOWN = 0.32;
@@ -292,12 +288,12 @@ public class SnatcherEntity extends HauntEntity implements Grip.Holder {
     private void tickLift() {
         this.getNavigation().stop();
         if (!(this.getFirstPassenger() instanceof ServerPlayer player) || !player.isAlive() || !canHunt(player)) {
-            this.finishFlight(0, FLIGHT_COOLDOWN);
+            this.finishFlight(false, FLIGHT_COOLDOWN);
             return;
         }
         player.resetFallDistance();
         if (this.grip.slips(player, this.random, SLIP_PRESSES, "message.behindtheglass.snatched")) {
-            this.finishFlight(0, FLIGHT_COOLDOWN);
+            this.finishFlight(false, FLIGHT_COOLDOWN);
             return;
         }
         boolean top = this.getY() - this.carryFrom >= this.carryHeight || this.verticalCollision && !this.verticalCollisionBelow || this.actionTicks > CLIMB_MAX_TICKS;
@@ -310,23 +306,23 @@ public class SnatcherEntity extends HauntEntity implements Grip.Holder {
         this.setDeltaMovement(this.getDeltaMovement().scale(0.6));
         if (++this.hover < HOVER_TICKS) return;
         this.playSound(ModRegistry.SNATCHER_CALL.get(), 3.0F, 0.8F);
-        this.finishFlight(0, FLIGHT_COOLDOWN);
+        this.finishFlight(false, FLIGHT_COOLDOWN);
     }
 
-    private void finishFlight(int slowFall, int cooldown) {
-        this.release(slowFall);
+    private void finishFlight(boolean saved, int cooldown) {
+        this.release(saved);
         this.flightCooldown = cooldown;
         this.setAction(Action.HUNT);
     }
 
-    /** Opens its claws. Without slow falling this is the attack. */
-    private void release(int slowFall) {
+    /** Opens its claws. If nobody was saved, this is the attack, or somebody slipped out alone. */
+    private void release(boolean saved) {
         if (this.level().isClientSide() || !this.isVehicle()) return;
         this.lettingGo = true;
         for (Entity passenger : this.getPassengers()) {
             passenger.stopRiding();
             passenger.resetFallDistance();
-            if (slowFall > 0 && passenger instanceof LivingEntity living && living.isAlive()) living.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, slowFall));
+            if (saved) Grip.save(passenger);
         }
         this.lettingGo = false;
     }
@@ -338,7 +334,7 @@ public class SnatcherEntity extends HauntEntity implements Grip.Holder {
 
     @Override
     public void letGo() {
-        this.release(SAVED_SLOW_FALL);
+        this.release(true);
     }
 
     @Override
@@ -381,13 +377,13 @@ public class SnatcherEntity extends HauntEntity implements Grip.Holder {
         }
         if (this.isHolding()) {
             this.struggle += before - now;
-            if (this.struggle >= STRUGGLE_DAMAGE) this.finishFlight(SAVED_SLOW_FALL, FLIGHT_COOLDOWN);
+            if (this.struggle >= STRUGGLE_DAMAGE) this.finishFlight(true, FLIGHT_COOLDOWN);
         }
         return true;
     }
 
     private void flyAway(Vec3 direction) {
-        this.release(SAVED_SLOW_FALL);
+        this.release(true);
         this.getNavigation().stop();
         this.fleeTo = direction;
         this.fleeBlocked = 0;
@@ -421,7 +417,7 @@ public class SnatcherEntity extends HauntEntity implements Grip.Holder {
     /** To the north like the others, but through the air if there is a sky. */
     @Override
     protected void leave() {
-        this.release(SAVED_SLOW_FALL);
+        this.release(true);
         if (this.freeAbove(this.position()) >= MIN_CARRY_HEIGHT) {
             this.flyAway(new Vec3(0, 0, -1));
         } else {
@@ -432,20 +428,20 @@ public class SnatcherEntity extends HauntEntity implements Grip.Holder {
 
     @Override
     public void vanish() {
-        this.release(SAVED_SLOW_FALL);
+        this.release(true);
         super.vanish();
     }
 
     @Override
     public void die(DamageSource source) {
-        this.release(SAVED_SLOW_FALL);
+        this.release(true);
         if (!this.level().isClientSide()) this.setAirborne(false);
         super.die(source);
     }
 
     @Override
     public void remove(RemovalReason reason) {
-        this.release(SAVED_SLOW_FALL);
+        this.release(true);
         super.remove(reason);
     }
 

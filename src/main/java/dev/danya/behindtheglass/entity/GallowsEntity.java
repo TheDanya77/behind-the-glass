@@ -23,8 +23,6 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
@@ -846,14 +844,14 @@ public class GallowsEntity extends HauntEntity implements Grip.Holder {
         this.release();
     }
 
-    /** Lets go. Nobody should die from the fall after a friend saved them. */
+    /** Lets go. From this high every fall would be deadly, so this one never is. */
     private void release() {
         if (this.level().isClientSide() || !this.isVehicle()) return;
         this.releasing = true;
         for (Entity passenger : this.getPassengers()) {
             passenger.stopRiding();
             passenger.resetFallDistance();
-            if (passenger instanceof LivingEntity living && living.isAlive()) living.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 400));
+            Grip.save(passenger);
         }
         this.releasing = false;
     }

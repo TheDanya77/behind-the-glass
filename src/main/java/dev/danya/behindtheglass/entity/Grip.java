@@ -1,11 +1,17 @@
 package dev.danya.behindtheglass.entity;
 
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.entity.EntityMountEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
 /** Somebody is held and tries to wriggle out by pressing the sneak key again and again. A little luck is part of it. */
@@ -24,6 +30,12 @@ public class Grip {
     /** The key has to be up for this long. A lost packet must not count as a new press. */
     private static final int UP_TICKS = 2;
 
+    /** Somebody who was saved falls like everybody else, but the landing takes at most this part of their health. */
+    private static final float SAVED_FALL = 0.5F;
+    private static final int SAVED_TICKS = 400;
+    /** Who was saved, and the game time until which their next landing cannot kill them. */
+    private static final Map<UUID, Long> SAVED = new HashMap<>();
+
     private float progress;
     private int up;
     private int ticks;
@@ -31,6 +43,22 @@ public class Grip {
     public static void register(IEventBus bus) {
         bus.addListener(Grip::onMount);
         bus.addListener(Grip::onLogout);
+        bus.addListener(Grip::onDamage);
+    }
+
+    /** Call this on the server when a friend or the player's own fight has opened the claws high above the ground. */
+    static void save(Entity entity) {
+        long now = entity.level().getGameTime();
+        SAVED.values().removeIf(until -> until < now);
+        if (entity instanceof ServerPlayer player && player.isAlive()) SAVED.put(player.getUUID(), now + SAVED_TICKS);
+    }
+
+    /** After armour and enchantments, so that good boots still help. */
+    private static void onDamage(LivingDamageEvent.Pre event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || !event.getSource().is(DamageTypeTags.IS_FALL)) return;
+        Long until = SAVED.remove(player.getUUID());
+        if (until == null || until < player.level().getGameTime()) return;
+        event.setNewDamage(Math.min(event.getNewDamage(), player.getHealth() * SAVED_FALL));
     }
 
     private static void onMount(EntityMountEvent event) {
