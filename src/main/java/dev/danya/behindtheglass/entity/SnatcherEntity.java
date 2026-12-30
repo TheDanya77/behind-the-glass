@@ -237,6 +237,11 @@ public class SnatcherEntity extends HauntEntity implements Grip.Holder {
         else super.changeTactic(target, attempt);
     }
 
+    @Override
+    protected boolean needsPath(ServerPlayer target) {
+        return !this.canCarry(target);
+    }
+
     // ------------------------------------------------------------------ flying
 
     /** Free blocks above, up to a little more than it needs. */

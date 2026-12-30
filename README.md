@@ -39,7 +39,10 @@ To test without installing: `./gradlew runClient`.
 
 **Nobody waits in front of a wall.** If a monster gets nowhere for 5 seconds, it tries another way in, goes after another player, or turns up on another side when nobody looks. After five attempts in a row it leaves.
 
-In multiplayer they turn on whoever hits them, also with a bow, and go back to their victim 10 seconds after the last hit. So you can save a friend by drawing a monster away.
+**In multiplayer** a monster picks one player and stays with them, also when somebody else is closer. It changes its target only when:
+- **somebody else hits it.** It then stays with that player, so you can save a friend by drawing it away. From far away (more than 16 blocks from both the monster and its target, for the Gallows more) it takes three hits.
+- **it cannot get to its target.** Then it goes after a friend it can reach.
+- **its target dies or gets away.** Then it takes somebody near, best somebody close and weak. Whoever died is safe from it for the rest of the hunt, unless they come back and hit it. If nobody else is near, it leaves.
 
 All of them swim and dive, each in its own way, and none of them drowns. Water does not stop them, and a boat does not either.
 

@@ -11,8 +11,10 @@ import dev.danya.behindtheglass.net.ScarePayload;
 import dev.danya.behindtheglass.util.CaveSpots;
 import dev.danya.behindtheglass.util.Sight;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -88,6 +90,12 @@ public abstract class HauntEntity extends Monster {
     private static final int ANGRY_TICKS = 200;
     /** Two attackers: the first one keeps its attention for this long after a hit, so it does not turn back and forth. */
     private static final int KEEP_ATTACKER_TICKS = 40;
+    /** How many hits it takes to draw it off from far away. */
+    private static final int FAR_HITS = 3;
+    /** Choosing between players: one health point counts as much as this many blocks. */
+    private static final double HEALTH_COST = 0.6;
+    /** No way to the target for this long, and it takes a friend it can walk to. */
+    private static final int UNREACHABLE_TICKS = 60;
     /** This long on one spot without hitting anybody, and it tries something else. */
     private static final int STUCK_AFTER = 100;
     private static final double STUCK_RADIUS = 1.5;
@@ -118,6 +126,11 @@ public abstract class HauntEntity extends Monster {
     private int angryTicks;
     /** Whom it was after in the last tick. */
     @Nullable private UUID targetId;
+    @Nullable private ServerPlayer targetPlayer;
+    /** Who died in this hunt. */
+    private final Set<UUID> killed = new HashSet<>();
+    @Nullable private UUID farShooter;
+    private int farHits;
     protected int actionTicks;
     protected int life;
     protected int staredAt;
@@ -140,8 +153,8 @@ public abstract class HauntEntity extends Monster {
     private int anchorTicks;
     private int attempts;
     private int sinceAttempt;
-    @Nullable private UUID avoidId;
-    private int avoidTicks;
+    /** Whom it could not reach, and until which tick it tries others first. */
+    private final Map<UUID, Integer> avoided = new HashMap<>();
     private int detourTicks;
     private Vec3 detour = Vec3.ZERO;
     /** Windows and doors that did not work. */
@@ -247,6 +260,7 @@ public abstract class HauntEntity extends Monster {
 
     public void setVictim(Player player) {
         this.victimId = player.getUUID();
+        this.targetId = null;
     }
 
     public void setWindow(WindowSpot window, boolean attackAfter) {
@@ -297,46 +311,95 @@ public abstract class HauntEntity extends Monster {
         return player.isAlive() && !player.isCreative() && !player.isSpectator();
     }
 
-    /** Whoever hits it comes first, then the victim, then anybody near. */
+    /**
+     * It stays with one player. Only a hit, a target it cannot get to, or the target's death or escape makes it choose again.
+     * As long as it only watches, everything is about the victim.
+     */
     @Nullable
     protected ServerPlayer findTarget() {
         ServerPlayer current = this.livingPlayer(this.targetId);
-        if (this.isCommitted() && this.canReach(current, this.followRange())) return current;
+        if (this.isCommitted() && this.isPrey(current, this.followRange())) return current;
         ServerPlayer attacker = this.angryTicks > 0 ? this.livingPlayer(this.attackerId) : null;
         if (this.isWorthIt(attacker, this.followRange())) return attacker;
+        if (this.isHunting() && this.isWorthIt(current, this.followRange())) return current;
         ServerPlayer victim = this.victim();
+        if ((!this.isHunting() || this.targetId == null) && this.isWorthIt(victim, this.followRange())) return victim;
+        ServerPlayer best = this.bestTarget(false);
+        if (best != null) return best;
         if (this.isWorthIt(victim, this.followRange())) return victim;
-        if (this.isWorthIt(current, this.searchRange())) return current;
-        ServerPlayer best = null;
+        // Nobody else is left, so back to one it could not reach.
         for (Player player : this.level().players()) {
-            if (player instanceof ServerPlayer candidate && this.isWorthIt(candidate, this.searchRange())
-                    && (best == null || this.distanceToSqr(player) < this.distanceToSqr(best))) best = candidate;
+            if (this.avoided.containsKey(player.getUUID()) && player instanceof ServerPlayer avoided && this.isPrey(avoided, this.followRange())
+                    && (best == null || this.distanceToSqr(avoided) < this.distanceToSqr(best))) best = avoided;
         }
-        if (best != null || this.avoidTicks <= 0) return best;
-        // Nobody else is left, so back to the one it could not reach.
-        ServerPlayer avoided = this.livingPlayer(this.avoidId);
-        return this.canReach(avoided, this.followRange()) ? avoided : null;
+        return best;
+    }
+
+    /** Close and weak is best. */
+    @Nullable
+    private ServerPlayer bestTarget(boolean onFoot) {
+        ServerPlayer best = null;
+        double bestCost = Double.MAX_VALUE;
+        for (Player player : this.level().players()) {
+            if (!(player instanceof ServerPlayer candidate) || !this.isWorthIt(candidate, this.searchRange())) continue;
+            double cost = this.distanceTo(candidate) + candidate.getHealth() * HEALTH_COST;
+            if (cost >= bestCost) continue;
+            if (onFoot) {
+                Path path = this.getNavigation().createPath(candidate, 0);
+                if (path == null || !path.canReach()) continue;
+            }
+            best = candidate;
+            bestCost = cost;
+        }
+        return best;
+    }
+
+    /** Whoever died in this hunt has had enough, unless they come back and hit it. */
+    private boolean isPrey(@Nullable ServerPlayer player, double range) {
+        return this.canReach(player, range) && !this.killed.contains(player.getUUID());
     }
 
     private boolean isWorthIt(@Nullable ServerPlayer player, double range) {
-        return this.canReach(player, range) && !(this.avoidTicks > 0 && player.getUUID().equals(this.avoidId));
+        return this.isPrey(player, range) && !this.avoided.containsKey(player.getUUID());
     }
 
     private void provoke(ServerPlayer player) {
         if (!canHunt(player)) return;
-        boolean busy = this.angryTicks > ANGRY_TICKS - KEEP_ATTACKER_TICKS && this.canReach(this.livingPlayer(this.attackerId), this.followRange());
-        if (busy && !player.getUUID().equals(this.attackerId)) return;
-        this.attackerId = player.getUUID();
+        UUID id = player.getUUID();
+        boolean busy = this.angryTicks > ANGRY_TICKS - KEEP_ATTACKER_TICKS && this.isWorthIt(this.livingPlayer(this.attackerId), this.followRange());
+        if (busy && !id.equals(this.attackerId)) return;
+        ServerPlayer target = this.findTarget();
+        double near = this.searchRange() / 2;
+        // Somebody far away from the fight has to try harder to draw it off.
+        if (target != null && target != player && this.distanceTo(player) > near && target.distanceTo(player) > near) {
+            if (!id.equals(this.farShooter)) this.farHits = 0;
+            this.farShooter = id;
+            if (++this.farHits < FAR_HITS) return;
+        }
+        this.farHits = 0;
+        this.killed.remove(id);
+        this.attackerId = id;
         this.angryTicks = ANGRY_TICKS;
     }
 
     private void updateTarget() {
         if (this.angryTicks > 0) this.angryTicks--;
+        this.avoided.values().removeIf(until -> until <= this.tickCount);
+        if (this.isHunting()) this.rememberDead();
         ServerPlayer target = this.findTarget();
+        this.targetPlayer = target;
         if (target == null || target.getUUID().equals(this.targetId)) return;
         boolean changed = this.targetId != null;
         this.targetId = target.getUUID();
         if (changed && this.isHunting()) this.onTargetChanged();
+    }
+
+    private void rememberDead() {
+        // After a quick respawn there is already another player object with the same id.
+        if (this.targetPlayer != null && this.targetPlayer.isDeadOrDying()) this.killed.add(this.targetPlayer.getUUID());
+        for (Player player : this.level().players()) {
+            if (player.isDeadOrDying() && this.distanceTo(player) < this.followRange()) this.killed.add(player.getUUID());
+        }
     }
 
     /** Drops everything that was planned for the player it was after before. */
@@ -893,7 +956,6 @@ public abstract class HauntEntity extends Monster {
 
     /** Only plain hunting counts. Beating on a door, digging or being looked at takes time on one spot. */
     private void checkStuck() {
-        if (this.avoidTicks > 0) this.avoidTicks--;
         if (this.attempts > 0 && ++this.sinceAttempt > FORGET_ATTEMPTS_TICKS) this.attempts = 0;
         if (this.getAction() != Action.HUNT) return;
         ServerPlayer target = this.findTarget();
@@ -920,12 +982,30 @@ public abstract class HauntEntity extends Monster {
 
     /** False if there is nobody else to hunt. */
     protected boolean changeTarget(ServerPlayer from) {
-        this.avoidId = from.getUUID();
-        this.avoidTicks = AVOID_TICKS;
+        this.avoided.put(from.getUUID(), this.tickCount + AVOID_TICKS);
         ServerPlayer other = this.findTarget();
         if (other != null && other != from) return true;
-        this.avoidTicks = 0;
+        this.avoided.remove(from.getUUID());
         return false;
+    }
+
+    /** The target sits somewhere it cannot walk to, but a friend does not. */
+    private boolean takeReachable(ServerPlayer from) {
+        this.avoided.put(from.getUUID(), this.tickCount + AVOID_TICKS);
+        ServerPlayer other = this.bestTarget(true);
+        if (other == null) {
+            this.avoided.remove(from.getUUID());
+            return false;
+        }
+        this.targetId = other.getUUID();
+        this.targetPlayer = other;
+        this.onTargetChanged();
+        return true;
+    }
+
+    /** False if it has another way to get to somebody who is out of reach on foot. */
+    protected boolean needsPath(ServerPlayer target) {
+        return true;
     }
 
     /** Walks somewhere else first, and starts again from there. */
@@ -1027,6 +1107,9 @@ public abstract class HauntEntity extends Monster {
         }
         if (path != null) this.getNavigation().moveTo(path, this.huntSpeed());
         this.stuckTicks += 8;
+        // A path that only ends early because the way is long does not count.
+        boolean atEnd = path == null || path.getEndNode() == null || path.getEndNode().asVec3().distanceToSqr(this.position()) < 3 * 3;
+        if (atEnd && this.stuckTicks > UNREACHABLE_TICKS && this.stuckTicks % 40 == 0 && this.needsPath(target) && this.takeReachable(target)) return;
         if (this.stuckTicks > 500) this.vanish();
     }
 
