@@ -16,6 +16,7 @@ import dev.danya.behindtheglass.home.HomeLayout;
 import dev.danya.behindtheglass.home.HomeScanner;
 import dev.danya.behindtheglass.home.HomeTracker;
 import dev.danya.behindtheglass.home.WindowSpot;
+import dev.danya.behindtheglass.item.GlassWardBlock;
 import dev.danya.behindtheglass.net.DreadPayload;
 import dev.danya.behindtheglass.util.CaveSpots;
 import dev.danya.behindtheglass.util.Sight;
@@ -807,6 +808,7 @@ public final class HauntDirector {
             BlockPos ground = level.getHeightmapPos(Heightmap.Types.OCEAN_FLOOR, column);
             if (ground.getY() - player.getY() > 20 || player.getY() - ground.getY() > DIGGER_MAX_DEPTH || !level.getFluidState(ground).isEmpty()) continue;
             if (home != null && home.center.closerThan(ground, RISE_FROM_HOME)) continue;
+            if (!GlassWardBlock.near(level, ground, GlassWardBlock.KEEPS_AWAY).isEmpty()) continue;
             return GallowsEntity.rise(player, Vec3.atBottomCenterOf(ground));
         }
         return false;

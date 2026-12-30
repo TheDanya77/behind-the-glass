@@ -521,4 +521,9 @@ public class SnatcherEntity extends HauntEntity implements Grip.Holder {
     protected void playStepSound(BlockPos pos, BlockState state) {
         // tickHunt() plays all six legs at once.
     }
+
+    @Override
+    protected SoundEvent getDeathSound() {
+        return ModRegistry.SNATCHER_CALL.get();
+    }
 }

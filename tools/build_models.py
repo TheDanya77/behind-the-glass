@@ -1,4 +1,5 @@
-"""Packs UVs, paints textures, writes <Name>Geometry.java.  python tools/build_models.py . [model ...]"""
+"""Packs UVs, paints textures, writes <Name>Geometry.java.  python tools/build_models.py . [model ...]
+Only the *_dust.png files, from the textures as they are: python tools/build_models.py . dust"""
 import sys,os,numpy as np
 from PIL import Image
 from spec import MODELS
@@ -203,6 +204,10 @@ final class GallowsShape {{
     private GallowsShape() {{}}
 }}
 ''')
+if sys.argv[2:]==['dust']:
+    for n in MODELS: dust(n)
+    sys.exit()
 for n in sys.argv[2:] or MODELS:
     build(n)
-    if n=='gallows': dust(n); gallows_shape()
+    dust(n)
+    if n=='gallows': gallows_shape()

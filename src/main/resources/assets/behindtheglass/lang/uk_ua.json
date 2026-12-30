@@ -204,5 +204,8 @@
   "message.behindtheglass.map": "Зі щоденника випадає мапа.",
   "message.behindtheglass.altar.asleep": "Тут око не розплющується.",
   "message.behindtheglass.altar.open": "Око розплющується.",
-  "message.behindtheglass.altar.day": "Око чекає на ніч."
+  "message.behindtheglass.altar.day": "Око чекає на ніч.",
+  "block.behindtheglass.glass_ward": "Скляний оберіг",
+  "block.behindtheglass.glass_ward.tooltip": "Не підпускає Шибеницю, %s блоків навколо",
+  "message.behindtheglass.ward": "В оберега цілих шибок: %s з %s."
 }

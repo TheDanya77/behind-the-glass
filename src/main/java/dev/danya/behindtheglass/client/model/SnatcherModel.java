@@ -162,4 +162,9 @@ public class SnatcherModel extends HauntModel<SnatcherEntity> {
     protected void arrive(float climb, float drop, float land, float age) {
         this.arriveLevel(climb, drop, land);
     }
+
+    @Override
+    protected LyingPoses.Death death() {
+        return LyingPoses.SNATCHER;
+    }
 }

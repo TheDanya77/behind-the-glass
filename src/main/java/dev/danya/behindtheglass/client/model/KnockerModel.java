@@ -180,4 +180,9 @@ public class KnockerModel extends HauntModel<KnockerEntity> {
         this.foreR.xRot = to(this.foreR.xRot, -12, climb);
         this.foreL.xRot = to(this.foreL.xRot, -12, climb);
     }
+
+    @Override
+    protected LyingPoses.Death death() {
+        return LyingPoses.KNOCKER;
+    }
 }

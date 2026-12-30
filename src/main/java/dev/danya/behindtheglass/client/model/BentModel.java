@@ -126,4 +126,9 @@ public class BentModel extends HauntModel<BentEntity> {
         // The front hands look for something to hold on to.
         for (int i = 0; i < 2; i++) this.upper[i].yRot += claw(age, i) * 0.5F * (climb + drop);
     }
+
+    @Override
+    protected LyingPoses.Death death() {
+        return LyingPoses.BENT;
+    }
 }

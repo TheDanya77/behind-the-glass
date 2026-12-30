@@ -3,9 +3,11 @@ package dev.danya.behindtheglass.entity;
 import dev.danya.behindtheglass.BehindTheGlass;
 import dev.danya.behindtheglass.HauntConfig;
 import dev.danya.behindtheglass.ModRegistry;
+import dev.danya.behindtheglass.item.GlassWardBlock;
 import dev.danya.behindtheglass.net.ScarePayload;
 import dev.danya.behindtheglass.util.Sight;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
@@ -16,6 +18,7 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
@@ -98,6 +101,11 @@ public class GallowsEntity extends HauntEntity implements Grip.Holder {
     private static final double ROAM_DISTANCE = 28;
     private static final int ROAM_TICKS = 100;
     private static final int MAX_TICKS = 2400;
+    /** Every so often it looks for wards. */
+    private static final int WARD_LOOK_TICKS = 10;
+    /** How long it walks around a ward before it takes somebody else, and before it gives up. */
+    private static final int WARD_CHANGE_TICKS = 100;
+    private static final int WARD_GIVE_UP_TICKS = 600;
     private static final double SIGHT = 200;
     private static final double SEARCH_RANGE = 80;
     private static final int STARE_PATIENCE = 90;
@@ -170,6 +178,12 @@ public class GallowsEntity extends HauntEntity implements Grip.Holder {
     private Vec3 motion = Vec3.ZERO;
     private int stepClock;
     private int hunted;
+    /** Wards around it, and those that have already cracked because of it. They hold as long as it is here. */
+    private List<BlockPos> wards = List.of();
+    private final Set<BlockPos> cracked = new HashSet<>();
+    private int warded;
+    /** Which way it walks around an obstacle. */
+    private final int side = this.random.nextBoolean() ? 1 : -1;
     private int lost;
     private int buried;
     private Vec3 roam = Vec3.ZERO;
@@ -311,13 +325,79 @@ public class GallowsEntity extends HauntEntity implements Grip.Holder {
     private void walk(Vec3 direction, double speed) {
         Vec3 flat = new Vec3(direction.x, 0, direction.z);
         Vec3 wanted = flat.lengthSqr() < 0.01 ? Vec3.ZERO : flat.normalize().scale(speed);
-        this.motion = this.motion.lerp(wanted, 0.12);
+        this.motion = this.keepOut(this.motion.lerp(wanted, 0.12), wanted);
         Vec3 next = this.position().add(this.motion);
         if (!this.level().hasChunkAt(BlockPos.containing(next))) {
             this.motion = Vec3.ZERO;
             next = this.position();
         }
         this.setPos(next.x, this.getY(), next.z);
+    }
+
+    // ------------------------------------------------------------------ wards
+
+    private void lookForWards() {
+        if (this.tickCount % WARD_LOOK_TICKS != 1 || !(this.level() instanceof ServerLevel level)) return;
+        this.cracked.removeIf(pos -> level.isLoaded(pos) && !(level.getBlockState(pos).getBlock() instanceof GlassWardBlock));
+        Set<BlockPos> found = new HashSet<>(GlassWardBlock.near(level, this.blockPosition(), GlassWardBlock.KEEPS_AWAY * 2));
+        found.addAll(this.cracked);
+        this.wards = List.copyOf(found);
+    }
+
+    /** The ward that covers this place, if there is one. */
+    @Nullable
+    private BlockPos wardOver(Vec3 pos) {
+        for (BlockPos ward : this.wards) if (GlassWardBlock.flatDistance(ward, pos) < GlassWardBlock.PROTECTS) return ward;
+        return null;
+    }
+
+    /** It glides along the border instead of crossing it. If it is inside already, it has to get out. */
+    private Vec3 keepOut(Vec3 motion, Vec3 wanted) {
+        for (BlockPos ward : this.wards) {
+            Vec3 out = this.position().subtract(Vec3.atCenterOf(ward)).multiply(1, 0, 1);
+            double distance = out.length();
+            if (distance > GlassWardBlock.KEEPS_AWAY) {
+                if (GlassWardBlock.flatDistance(ward, this.position().add(motion)) > GlassWardBlock.KEEPS_AWAY) continue;
+            }
+            out = distance < 0.1 ? this.forward() : out.scale(1 / distance);
+            if (this.level() instanceof ServerLevel level && this.isHunting() && this.cracked.add(ward)) {
+                GlassWardBlock.crack(level, ward);
+                this.playSound(ModRegistry.GALLOWS_CALL.get(), 8, 1.15F);
+            }
+            motion = motion.subtract(out.scale(Math.min(0, motion.dot(out))));
+            double speed = wanted.length();
+            if (motion.length() < speed * 0.6) {
+                Vec3 along = new Vec3(-out.z, 0, out.x);
+                double way = motion.dot(along);
+                motion = motion.add(along.scale((Math.abs(way) > 0.03 ? Math.signum(way) : this.side) * speed * 0.12));
+            }
+            if (distance < GlassWardBlock.KEEPS_AWAY - 0.5) motion = motion.add(out.scale(0.06));
+        }
+        return motion;
+    }
+
+    @Override
+    protected boolean isSafe(ServerPlayer player) {
+        return this.wardOver(player.position()) != null;
+    }
+
+    /** Around the border, always looking at whoever is inside. */
+    private void circle(ServerPlayer target, BlockPos ward) {
+        this.turnTo(target.position(), 2.5F);
+        Vec3 out = this.position().subtract(Vec3.atCenterOf(ward)).multiply(1, 0, 1);
+        if (out.length() > GlassWardBlock.KEEPS_AWAY + 3) {
+            this.walk(out.scale(-1), WALK_SPEED);
+            return;
+        }
+        // A little inwards, so that it stays at the border.
+        this.walk(new Vec3(-out.z, 0, out.x).scale(this.side).subtract(out.scale(0.2)), WALK_SPEED);
+        this.madeProgress();
+        if (++this.warded > WARD_GIVE_UP_TICKS) {
+            this.playSound(ModRegistry.GALLOWS_CALL.get(), 8, 0.7F);
+            this.vanish();
+        } else if (this.warded % WARD_CHANGE_TICKS == 0) {
+            this.takeOther(target, false);
+        }
     }
 
     /** Runs every tick on the server: height above the land and which foot comes next. */
@@ -461,6 +541,7 @@ public class GallowsEntity extends HauntEntity implements Grip.Holder {
 
     /** Hundreds of blocks at once: only a few of them make noise, fly away or drop. Chests always spill what is inside. */
     private void smash(Set<BlockPos> blocks, int debris) {
+        blocks.removeIf(pos -> this.wardOver(Vec3.atCenterOf(pos)) != null);
         int loud = 0;
         for (BlockPos pos : blocks) {
             if (!this.level().hasChunkAt(pos)) continue;
@@ -596,6 +677,7 @@ public class GallowsEntity extends HauntEntity implements Grip.Holder {
 
     @Override
     protected void tickHunt() {
+        this.lookForWards();
         if (this.getAction() == Action.RISE) {
             // Its height does not follow its feet yet.
             this.tickRise();
@@ -722,10 +804,15 @@ public class GallowsEntity extends HauntEntity implements Grip.Holder {
             this.walk(this.roam.subtract(this.position()), WALK_SPEED);
             return;
         }
+        if (this.hunted % 160 == 40) this.playSound(ModRegistry.GALLOWS_CALL.get(), 7, 0.9F + this.random.nextFloat() * 0.15F);
+        BlockPos ward = this.wardOver(target.position());
+        if (ward != null) {
+            this.circle(target, ward);
+            return;
+        }
         double distance = this.grabDistance(target);
         this.turnTo(target.position(), 2.5F);
         this.walk(distance > STOP_RANGE ? target.position().subtract(this.position()) : Vec3.ZERO, WALK_SPEED);
-        if (this.hunted % 160 == 40) this.playSound(ModRegistry.GALLOWS_CALL.get(), 7, 0.9F + this.random.nextFloat() * 0.15F);
         if (distance > GRAB_RANGE || this.cooldown > 0) return;
         if (this.isCovered(target) || target.isPassenger() && target.getVehicle() instanceof GallowsEntity) {
             this.buried++;
@@ -761,7 +848,7 @@ public class GallowsEntity extends HauntEntity implements Grip.Holder {
         if (this.actionTicks < GRAB_TICKS) return;
         Vec3 point = new Vec3(this.entityData.get(GRAB_POINT));
         this.tearOpen(point);
-        if (target.position().add(0, 0.8, 0).distanceTo(point) > GRAB_RADIUS || target.isSleeping() && !this.wake(target) || !target.startRiding(this, true)) {
+        if (target.position().add(0, 0.8, 0).distanceTo(point) > GRAB_RADIUS || this.isSafe(target) || target.isSleeping() && !this.wake(target) || !target.startRiding(this, true)) {
             this.cooldown = MISS_COOLDOWN;
             this.setAction(Action.HUNT);
             return;
@@ -955,7 +1042,11 @@ public class GallowsEntity extends HauntEntity implements Grip.Holder {
     public void die(DamageSource source) {
         this.release();
         super.die(source);
-        if (!this.level().isClientSide()) this.startDying();
+    }
+
+    @Override
+    protected void collapse() {
+        this.startDying();
     }
 
     /** The light does not wait, also not when it is eating or already walking away. */
@@ -1029,12 +1120,12 @@ public class GallowsEntity extends HauntEntity implements Grip.Holder {
         }
     }
 
-    /** Client: ticks since it started to die, or 0. */
+    @Override
     public float dying(float partialTick) {
         return this.getAction() == Action.DIE ? Math.max(0, this.actionTicks - 1 + partialTick) : 0;
     }
 
-    /** Client: 0 whole, 1 completely turned to dust. */
+    @Override
     public float crumbled(float partialTick) {
         return Mth.clamp((this.dying(partialTick) - CRUMBLE_TICK) / (DIE_TICKS - CRUMBLE_TICK - 8), 0, 1);
     }

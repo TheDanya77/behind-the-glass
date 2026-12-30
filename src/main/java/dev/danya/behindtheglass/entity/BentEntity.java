@@ -195,4 +195,9 @@ public class BentEntity extends HauntEntity {
     protected void playStepSound(BlockPos pos, BlockState state) {
         // tickHunt() plays all four hands at once.
     }
+
+    @Override
+    protected SoundEvent getDeathSound() {
+        return ModRegistry.SCREECH.get();
+    }
 }

@@ -195,4 +195,9 @@ public class MaulerModel extends HauntModel<MaulerEntity> {
         }
         this.jaw.xRot += climb * 24 * DEG;
     }
+
+    @Override
+    protected LyingPoses.Death death() {
+        return LyingPoses.MAULER;
+    }
 }

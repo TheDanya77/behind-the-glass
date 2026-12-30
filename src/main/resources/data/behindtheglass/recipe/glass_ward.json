@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " G ",
+    "GLG",
+    "III"
+  ],
+  "key": {
+    "G": {
+      "item": "behindtheglass:night_glass"
+    },
+    "L": {
+      "item": "minecraft:lantern"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    }
+  },
+  "result": {
+    "id": "behindtheglass:glass_ward",
+    "count": 1
+  }
+}

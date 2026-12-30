@@ -315,4 +315,9 @@ public class MaulerEntity extends RipperEntity {
     protected SoundEvent scareSound() {
         return ModRegistry.SCARE_MAULER.get();
     }
+
+    @Override
+    protected SoundEvent getDeathSound() {
+        return ModRegistry.MAULER_HOWL.get();
+    }
 }

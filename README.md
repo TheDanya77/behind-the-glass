@@ -33,6 +33,8 @@ To test without installing: `./gradlew runClient`.
 
 **They arrive, they do not appear.** The Tenant, the Knocker and the Mauler dig themselves out of the ground, hands first. The Bent and the Ripper drop from a treetop or the ceiling of a cave, or come out of the ground if there is none. The Snatcher lands on open wings. At a window the face comes up from behind the sill, or down the wall. This can happen in front of your eyes or behind your back. Their first steps are almost silent and get louder. Whatever only watches from far away is simply there when you turn around.
 
+**Death:** a monster you kill sinks to its knees, lies down and crumbles to dust.
+
 **Morning:** when it gets light, they stop hunting, walk away to the north and disappear. Deeper than 10 blocks underground they do not notice the morning: there they go on until you reach the daylight. The Gallows is too big to hide: it screams, breaks down and crumbles to dust, and drops whoever it is holding. Killing it (300 health) looks the same. Its tentacles can be hit too, also with arrows.
 
 **Eye contact.** Everything that only watches leaves when you look at it. In a hunt, look the Tenant, the Bent or the Snatcher straight in the face for two seconds, from more than 5 blocks away: sometimes it gives up and leaves (the Tenant every second time, the others about every third). You get one chance per hunt, and none while it is angry because you hit it. The others do not care.
@@ -71,6 +73,17 @@ All three swords do double damage to the monsters of this mod, can be enchanted,
 | III | Book, 2 Torn Pages, spruce sapling, bone |
 | IV | Book, 2 Torn Pages, phantom membrane, redstone |
 | V | Book, 3 Torn Pages, Night Glass, ender pearl |
+
+## Protecting your home from the Gallows
+
+**Glass Ward:** a lantern in a cage of three glass panes. 3 Night Glass, 1 lantern, 3 iron ingots:
+`_ glass _` / `glass lantern glass` / `iron iron iron`
+
+- **What it does:** the Gallows never crushes blocks or grabs anybody within 24 blocks of it, and never comes up out of the ground within 40 blocks. It circles outside, goes for a friend who is not protected, or gives up after about 30 seconds.
+- **It wears out:** every Gallows that comes up to it breaks one pane. The ward then holds for that Gallows' whole visit, also with its last pane. Without panes it is dark and does nothing.
+- **Repair:** right-click it with Night Glass, one per pane.
+- **See the border:** right-click it with an empty hand.
+- It stops **only the Gallows**. All other monsters still come to your house.
 
 ## Places
 

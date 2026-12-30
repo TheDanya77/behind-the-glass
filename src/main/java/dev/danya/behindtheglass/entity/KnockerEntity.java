@@ -265,4 +265,9 @@ public class KnockerEntity extends HauntEntity {
     protected SoundEvent scareSound() {
         return ModRegistry.SCARE_KNOCKER.get();
     }
+
+    @Override
+    protected SoundEvent getDeathSound() {
+        return ModRegistry.RIBS_OPEN.get();
+    }
 }

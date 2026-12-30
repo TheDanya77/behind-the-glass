@@ -183,4 +183,9 @@ public class TenantModel extends HauntModel<TenantEntity> {
         }
         this.head.zRot += climb * 0.55F;
     }
+
+    @Override
+    protected LyingPoses.Death death() {
+        return LyingPoses.TENANT;
+    }
 }

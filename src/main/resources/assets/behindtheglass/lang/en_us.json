@@ -204,5 +204,8 @@
   "message.behindtheglass.map": "A map falls out of the diary.",
   "message.behindtheglass.altar.asleep": "The eye stays shut here.",
   "message.behindtheglass.altar.open": "The eye opens.",
-  "message.behindtheglass.altar.day": "The eye is waiting for the night."
+  "message.behindtheglass.altar.day": "The eye is waiting for the night.",
+  "block.behindtheglass.glass_ward": "Glass Ward",
+  "block.behindtheglass.glass_ward.tooltip": "Keeps the Gallows out, %s blocks around",
+  "message.behindtheglass.ward": "The ward has %s of %s panes left."
 }

@@ -105,6 +105,13 @@ public class RipperEntity extends HauntEntity {
         this.hold(Direction.DOWN);
     }
 
+    @Override
+    protected void collapse() {
+        this.stopDigging();
+        this.letGo();
+        super.collapse();
+    }
+
     // ------------------------------------------------------------------ client animation
 
     @Override
@@ -615,5 +622,10 @@ public class RipperEntity extends HauntEntity {
     @Override
     protected void playStepSound(BlockPos pos, BlockState state) {
         // tickHunt() plays the steps, because on walls and ceilings vanilla plays none.
+    }
+
+    @Override
+    protected SoundEvent getDeathSound() {
+        return ModRegistry.RIPPER_CALL.get();
     }
 }

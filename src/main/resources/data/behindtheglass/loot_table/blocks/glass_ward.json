@@ -1,0 +1,28 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "behindtheglass:glass_ward",
+          "functions": [
+            {
+              "function": "minecraft:copy_state",
+              "block": "behindtheglass:glass_ward",
+              "properties": [
+                "charges"
+              ]
+            }
+          ]
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ]
+    }
+  ]
+}

@@ -1,10 +1,7 @@
 package dev.danya.behindtheglass.client.model;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.danya.behindtheglass.entity.GallowsEntity;
 import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
@@ -32,7 +29,6 @@ public class GallowsModel extends HauntModel<GallowsEntity> {
     private final ModelPart[][] strands = new ModelPart[STRANDS][3];
     private final ModelPart[] petals = new ModelPart[PETALS];
     private final ModelPart[] reach = new ModelPart[REACH_PARTS];
-    private float crumbled;
 
     public GallowsModel(ModelPart whole) {
         super(whole);
@@ -58,17 +54,6 @@ public class GallowsModel extends HauntModel<GallowsEntity> {
             feet[i] = pos == null ? null : toModel(pos.subtract(origin), yaw);
         }
         this.pose(feet, toModel(entity.tip(partialTick).subtract(origin), yaw), entity.coil(partialTick), entity.jaw(partialTick), age, entity.dying(partialTick));
-        this.crumbled = entity.crumbled(partialTick);
-    }
-
-    public boolean isCrumbling() {
-        return this.crumbled > 0;
-    }
-
-    /** While it crumbles, alpha is the threshold below which texels are already gone. */
-    @Override
-    public void renderToBuffer(PoseStack stack, VertexConsumer buffer, int light, int overlay, int color) {
-        super.renderToBuffer(stack, buffer, light, overlay, this.isCrumbling() ? FastColor.ARGB32.color(Math.max(1, (int) (this.crumbled * 255)), color) : color);
     }
 
     /** From blocks in the world to units inside the root part: x to the side, y down, z to the back. */
@@ -76,12 +61,6 @@ public class GallowsModel extends HauntModel<GallowsEntity> {
         double sin = Math.sin(yaw * DEG);
         double cos = Math.cos(yaw * DEG);
         return new Vec3(delta.x * cos + delta.z * sin, -delta.y, delta.x * sin - delta.z * cos).scale(UNITS_PER_BLOCK);
-    }
-
-    /** 0..1 between two moments, soft at both ends. */
-    private static float ramp(float value, float from, float to) {
-        float t = Mth.clamp((value - from) / (to - from), 0, 1);
-        return t * t * (3 - 2 * t);
     }
 
     void pose(Vec3[] feet, Vec3 tip, float coil, float jaw, float age, float dying) {
@@ -167,5 +146,10 @@ public class GallowsModel extends HauntModel<GallowsEntity> {
     private static Vec3 coilOffset(double t) {
         double angle = t * Math.PI * 4.4;
         return new Vec3(-Math.sin(angle) * 2.6, 0.8 + t * 3.4, -Math.cos(angle) * 2.6);
+    }
+
+    @Override
+    protected boolean falls() {
+        return false;
     }
 }

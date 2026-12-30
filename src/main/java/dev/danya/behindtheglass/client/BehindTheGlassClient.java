@@ -16,7 +16,6 @@ import dev.danya.behindtheglass.client.model.SnatcherGeometry;
 import dev.danya.behindtheglass.client.model.SnatcherModel;
 import dev.danya.behindtheglass.client.model.TenantGeometry;
 import dev.danya.behindtheglass.client.model.TenantModel;
-import dev.danya.behindtheglass.client.render.GallowsRenderer;
 import dev.danya.behindtheglass.client.render.HauntRenderer;
 import dev.danya.behindtheglass.client.render.MimicRenderer;
 import dev.danya.behindtheglass.client.render.SnatcherRenderer;
@@ -67,6 +66,6 @@ public class BehindTheGlassClient {
         event.registerEntityRenderer(ModRegistry.RIPPER.get(), context -> new HauntRenderer<>(context, new RipperModel(context.bakeLayer(RIPPER)), "ripper", 0.8F));
         event.registerEntityRenderer(ModRegistry.MAULER.get(), context -> new HauntRenderer<>(context, new MaulerModel(context.bakeLayer(MAULER)), "mauler", 1.0F));
         event.registerEntityRenderer(ModRegistry.SNATCHER.get(), context -> new SnatcherRenderer(context, new SnatcherModel(context.bakeLayer(SNATCHER))));
-        event.registerEntityRenderer(ModRegistry.GALLOWS.get(), context -> new GallowsRenderer(context, new GallowsModel(context.bakeLayer(GALLOWS))));
+        event.registerEntityRenderer(ModRegistry.GALLOWS.get(), context -> new HauntRenderer<>(context, new GallowsModel(context.bakeLayer(GALLOWS)), "gallows", 0, 16 / GallowsModel.UNITS_PER_BLOCK));
     }
 }

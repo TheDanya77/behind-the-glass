@@ -15,6 +15,6 @@ public class SnatcherRenderer extends HauntRenderer<SnatcherEntity, SnatcherMode
     @Nullable
     @Override
     protected RenderType getRenderType(SnatcherEntity entity, boolean visible, boolean translucent, boolean glowing) {
-        return visible ? RenderType.entityTranslucent(this.getTextureLocation(entity)) : super.getRenderType(entity, false, translucent, glowing);
+        return visible && !this.model.isCrumbling() ? RenderType.entityTranslucent(this.getTextureLocation(entity)) : super.getRenderType(entity, visible, translucent, glowing);
     }
 }

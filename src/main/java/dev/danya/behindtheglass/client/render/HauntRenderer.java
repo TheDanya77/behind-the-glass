@@ -5,6 +5,7 @@ import dev.danya.behindtheglass.BehindTheGlass;
 import dev.danya.behindtheglass.client.model.HauntModel;
 import dev.danya.behindtheglass.entity.Action;
 import dev.danya.behindtheglass.entity.HauntEntity;
+import javax.annotation.Nullable;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.culling.Frustum;
@@ -15,6 +16,8 @@ import net.minecraft.resources.ResourceLocation;
 
 public class HauntRenderer<T extends HauntEntity, M extends HauntModel<T>> extends MobRenderer<T, M> {
     private final ResourceLocation texture;
+    /** For crumbling to dust. The alpha channel says when each texel disappears. */
+    private final ResourceLocation dust;
     private final float scale;
 
     /** The models have 32 units per block instead of 16, which gives twice the detail. */
@@ -26,6 +29,7 @@ public class HauntRenderer<T extends HauntEntity, M extends HauntModel<T>> exten
         super(context, model, shadow);
         this.scale = scale;
         this.texture = BehindTheGlass.id("textures/entity/" + name + ".png");
+        this.dust = BehindTheGlass.id("textures/entity/" + name + "_dust.png");
         RenderType eyes = RenderType.eyes(BehindTheGlass.id("textures/entity/" + name + "_eyes.png"));
         this.addLayer(new EyesLayer<>(this) {
             @Override
@@ -61,10 +65,17 @@ public class HauntRenderer<T extends HauntEntity, M extends HauntModel<T>> exten
         return super.shouldRender(entity, frustum, x, y, z) || entity.distanceToSqr(x, y, z) < 64 || entity.arrivalOffset(1) != 0;
     }
 
+    /** When it is dead, holes grow in the texture, like in the Ender Dragon. */
+    @Nullable
+    @Override
+    protected RenderType getRenderType(T entity, boolean visible, boolean translucent, boolean glowing) {
+        return this.model.isCrumbling() ? RenderType.dragonExplosionAlpha(this.dust) : super.getRenderType(entity, visible, translucent, glowing);
+    }
+
     /** No shadow on the ground before it is there. */
     @Override
     protected float getShadowRadius(T entity) {
-        return super.getShadowRadius(entity) * Math.max(0, 1 - Math.abs(entity.arrivalOffset(1)));
+        return super.getShadowRadius(entity) * Math.max(0, 1 - Math.abs(entity.arrivalOffset(1))) * (1 - entity.crumbled(1));
     }
 
     @Override

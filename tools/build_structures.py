@@ -188,4 +188,29 @@ write(A+'models/block/eye_altar_eye.json',{'parent':m+'block/block','textures':T
 write(A+'models/item/eye_altar.json',{'parent':M+'block/eye_altar'})
 write(A+'blockstates/eye_altar.json',{'variants':{'eye=false':{'model':M+'block/eye_altar'},'eye=true':{'model':M+'block/eye_altar_eye'}}})
 write(D+'loot_table/blocks/eye_altar.json',{'type':m+'block','pools':[{'rolls':1,'entries':[{'type':m+'item','name':M+'eye_altar'}],'conditions':[{'condition':m+'survives_explosion'}]}]})
-write(D+'../minecraft/tags/block/mineable/pickaxe.json',{'values':[M+'eye_altar']})
+
+# ---------------------------------------------------------------- the Glass Ward: three panes of Night Glass around a light
+metal=np.zeros((N,N,4)); metal[...,3]=255; metal[...,:3]=C('2b2a30')+rng.normal(0,5,(N,N,1))+np.kron(rng.normal(0,4,(8,8)),np.ones((4,4)))[...,None]
+metal[(X%16<1.2)|(Y%16<1.2),:3]*=1.55; metal[((X%16-8)**2+(Y%16-8)**2)<3,:3]=C('8a6a3a')
+glass=np.zeros((N,N,4)); shine=np.clip(1-abs((X+Y)-26)/7,0,1)+.6*np.clip(1-abs((X+Y)-44)/4,0,1)
+glass[...,:3]=C('1c2f6e')+shine[...,None]*C('6f8fe0')*.8+rng.normal(0,5,(N,N,1)); glass[...,3]=255
+edge=(X<2)|(X>N-2)|(Y<2)|(Y>N-2); glass[edge,:3]=C('93aef2')
+light=np.zeros((N,N,4)); light[...,3]=255; light[...,:3]=C('fff0b8')*(1-.35*np.clip(r/20,0,1))[...,None]; light[(abs(X-16)<2)&(abs(Y-16)<11),:3]=C('201408')
+unlit=light.copy(); unlit[...,:3]=unlit[...,:3]*.22
+for k,im in (('metal',metal),('glass',glass),('light',light),('unlit',unlit)): texture('glass_ward_'+k,im)
+def full(b): # The whole texture on every face, however small that is
+    for f in b['faces'].values(): f['uv']=[0,0,16,16]
+    return b
+frame=[box([2,0,2],[14,2,14],'#metal'),box([4,2,4],[12,3,12],'#metal'),box([5,14,5],[11,16,11],'#metal'),box([7,3,7],[9,5,9],'#metal'),box([7,12,7],[9,14,9],'#metal')]+[box([x,2,z],[x+1,15,z+1],'#metal') for x in (3,12) for z in (3,12)]+[box([3,14,3],[13,15,13],'#metal')]
+panes=[[4,3.5,12.2],[12,13.5,12.7]],[[3.3,3.5,4],[3.8,13.5,12]],[[12.2,3.5,4],[12.7,13.5,12]]
+def stump(f,t): return full(box(f,[t[0],f[1]+1.5,t[2]],'#glass')) # What is left of a broken pane
+for c in range(4):
+    e=frame+[full(box([6,5,6],[10,12,10],'#light'))]+[full(box(f,t,'#glass')) if i<c else stump(f,t) for i,(f,t) in enumerate(panes)]
+    write(A+f'models/block/glass_ward_{c}.json',{'parent':m+'block/block','textures':{'metal':M+'block/glass_ward_metal','glass':M+'block/glass_ward_glass','light':M+'block/glass_ward_'+('light' if c else 'unlit'),'particle':M+'block/glass_ward_metal'},'elements':e})
+write(A+'models/item/glass_ward.json',{'parent':M+'block/glass_ward_3'})
+write(A+'blockstates/glass_ward.json',{'variants':{f'charges={c}':{'model':M+f'block/glass_ward_{c}'} for c in range(4)}})
+# A cracked one stays cracked when it is moved.
+write(D+'loot_table/blocks/glass_ward.json',{'type':m+'block','pools':[{'rolls':1,'entries':[{'type':m+'item','name':M+'glass_ward','functions':[{'function':m+'copy_state','block':M+'glass_ward','properties':['charges']}]}],'conditions':[{'condition':m+'survives_explosion'}]}]})
+write(D+'recipe/glass_ward.json',{'type':m+'crafting_shaped','category':'misc','pattern':[' G ','GLG','III'],'key':{'G':{'item':G},'L':{'item':m+'lantern'},'I':{'item':m+'iron_ingot'}},'result':{'id':M+'glass_ward','count':1}})
+write(D+'advancement/recipes/glass_ward.json',{'parent':m+'recipes/root','criteria':{'has_item':{'trigger':m+'inventory_changed','conditions':{'items':[{'items':G}]}},'has_recipe':{'trigger':m+'recipe_unlocked','conditions':{'recipe':M+'glass_ward'}}},'requirements':[['has_item','has_recipe']],'rewards':{'recipes':[M+'glass_ward']}})
+write(D+'../minecraft/tags/block/mineable/pickaxe.json',{'values':[M+'eye_altar',M+'glass_ward']})

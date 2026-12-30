@@ -40,6 +40,18 @@ Heals 1 heart when it hits a monster, every 1.5 seconds.
 
 ![Red Claw](crafting/red_claw.png)
 
+## Glass Ward
+
+Keeps the Gallows 24 blocks away from your home. Repair it with Night Glass.
+
+3 × Night Glass, 1 × Lantern, 3 × Iron Ingot
+
+| | | |
+| --- | --- | --- |
+| | Night Glass | |
+| Night Glass | Lantern | Night Glass |
+| Iron Ingot | Iron Ingot | Iron Ingot |
+
 ## Glass Eye
 
 Put it into the Altar of the Eye and wait for the night.

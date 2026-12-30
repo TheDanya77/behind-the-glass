@@ -76,6 +76,11 @@ public abstract class HauntEntity extends Monster {
     /** The first steps are almost silent, otherwise they would tell exactly when it appeared. */
     private static final int STEPS_FADE_TICKS = 70;
     private static final float FIRST_STEPS = 0.12F;
+    private static final int DEAD_TICKS = 116;
+    /** When most of them hit the ground, and when they begin to turn to dust. */
+    public static final int DEAD_FALL_TICK = 42;
+    private static final int DEAD_CRUMBLE_TICK = 76;
+    private static final int DEAD_EYES_TICK = 26;
     private static final int SCARE_TICKS = 24;
     private static final int MAX_HUNT_TICKS = 2400;
     /** Where to look for a low ceiling, in blocks in front of the feet. The upper body leans far ahead and needs time to go down. */
@@ -169,6 +174,8 @@ public abstract class HauntEntity extends Monster {
     private boolean undaunted;
     private int leaveBlocked;
 
+    /** Since it was killed. Not deathTime, which would paint the whole body red. */
+    private int deadTicks;
     private int arriveTicks;
     private int sinceArrival = STEPS_FADE_TICKS;
 
@@ -341,7 +348,7 @@ public abstract class HauntEntity extends Monster {
         ServerPlayer best = null;
         double bestCost = Double.MAX_VALUE;
         for (Player player : this.level().players()) {
-            if (!(player instanceof ServerPlayer candidate) || !this.isWorthIt(candidate, this.searchRange())) continue;
+            if (!(player instanceof ServerPlayer candidate) || this.isSafe(candidate) || !this.isWorthIt(candidate, this.searchRange())) continue;
             double cost = this.distanceTo(candidate) + candidate.getHealth() * HEALTH_COST;
             if (cost >= bestCost) continue;
             if (onFoot) {
@@ -352,6 +359,11 @@ public abstract class HauntEntity extends Monster {
             bestCost = cost;
         }
         return best;
+    }
+
+    /** Somebody it knows it cannot get, so it does not even choose them. */
+    protected boolean isSafe(ServerPlayer player) {
+        return false;
     }
 
     /** Whoever died in this hunt has had enough, unless they come back and hit it. */
@@ -750,7 +762,7 @@ public abstract class HauntEntity extends Monster {
 
     /** Leaves. If somebody is looking, it slips out of view first; otherwise it is simply not there any more. */
     public void vanish() {
-        if (this.getAction() == Action.VANISH) return;
+        if (this.getAction() == Action.VANISH || this.isDeadOrDying()) return;
         this.endArrival();
         if (!Sight.observed(this, Sight.ON_SCREEN)) {
             this.discard();
@@ -848,14 +860,82 @@ public abstract class HauntEntity extends Monster {
         for (double ahead : new double[] {0, 0.9}) this.openDoor(BlockPos.containing(this.position().add(Vec3.directionFromRotation(0, this.getYRot()).scale(ahead)).add(0, 0.2, 0)));
     }
 
-    /** Only the Gallows dies in a way of its own. */
+    // ------------------------------------------------------------------ dying
+
+    @Override
+    public void die(DamageSource source) {
+        super.die(source);
+        // Another mod may have saved it.
+        if (this.dead && !this.level().isClientSide()) this.collapse();
+    }
+
+    /** Lets go of everything. The model does the rest. */
+    protected void collapse() {
+        this.endArrival();
+        this.getNavigation().stop();
+        this.noPhysics = false;
+        this.setNoGravity(false);
+        this.setAction(Action.DIE);
+    }
+
+    /** Only for the Gallows, which can also die without being killed. */
     protected void tickDying() {
         this.discard();
     }
 
-    /** False when the light in its eyes has gone out. */
+    /** Runs on both sides, instead of the AI. */
+    @Override
+    protected void tickDeath() {
+        this.deadTicks++;
+        if (this.level().isClientSide()) {
+            this.deathEffects();
+            return;
+        }
+        if (this.deadTicks == DEAD_FALL_TICK) this.playSound(ModRegistry.GALLOWS_STEP.get(), 0.8F, 1.5F);
+        if (this.deadTicks == DEAD_CRUMBLE_TICK) this.playSound(ModRegistry.VANISH.get(), 1.0F, 0.6F);
+        if (this.deadTicks >= DEAD_TICKS) this.remove(RemovalReason.KILLED);
+    }
+
+    private void deathEffects() {
+        if (this.deadTicks == DEAD_FALL_TICK && this.onGround()) {
+            BlockState ground = this.level().getBlockState(this.getBlockPosBelowThatAffectsMyMovement());
+            for (int i = 0; i < 30 && !ground.isAir(); i++) {
+                double angle = this.random.nextDouble() * Math.PI * 2;
+                this.level().addParticle(new BlockParticleOption(ParticleTypes.BLOCK, ground), this.getX() + Math.cos(angle), this.getY() + 0.1, this.getZ() + Math.sin(angle), Math.cos(angle) * 0.15, 0.15, Math.sin(angle) * 0.15);
+            }
+        }
+        if (this.deadTicks < DEAD_CRUMBLE_TICK) return;
+        for (int i = 0; i < 3; i++) {
+            this.level().addParticle(i == 0 ? ParticleTypes.SMOKE : ParticleTypes.ASH, this.getX() + this.random.nextGaussian() * 0.8, this.getY() + 0.1 + this.random.nextDouble() * 0.7,
+                    this.getZ() + this.random.nextGaussian() * 0.8, 0, 0.04, 0);
+        }
+    }
+
+    /** Client: ticks since it started to die, or 0. */
+    public float dying(float partialTick) {
+        return this.deadTicks == 0 ? 0 : this.deadTicks - 1 + partialTick;
+    }
+
+    /** Client: 0 whole, 1 completely turned to dust. */
+    public float crumbled(float partialTick) {
+        return Mth.clamp((this.dying(partialTick) - DEAD_CRUMBLE_TICK) / (DEAD_TICKS - DEAD_CRUMBLE_TICK - 6), 0, 1);
+    }
+
+    /** False when the light in its eyes has gone out. It flickers first. */
     public boolean hasGlowingEyes() {
-        return true;
+        return this.deadTicks < DEAD_EYES_TICK - 12 || this.deadTicks < DEAD_EYES_TICK && this.deadTicks % 5 < 3;
+    }
+
+    /** Nobody should have to hit a corpse out of the way. */
+    @Override
+    public boolean isPickable() {
+        return super.isPickable() && !this.isDeadOrDying();
+    }
+
+    /** Dying they sound like themselves, only much deeper. */
+    @Override
+    public float getVoicePitch() {
+        return this.isDeadOrDying() ? 0.6F + this.random.nextFloat() * 0.06F : super.getVoicePitch();
     }
 
     protected boolean climbsAway() {
@@ -989,10 +1069,10 @@ public abstract class HauntEntity extends Monster {
         return false;
     }
 
-    /** The target sits somewhere it cannot walk to, but a friend does not. */
-    private boolean takeReachable(ServerPlayer from) {
+    /** The target is somewhere it cannot get to, but a friend is not. */
+    protected boolean takeOther(ServerPlayer from, boolean onFoot) {
         this.avoided.put(from.getUUID(), this.tickCount + AVOID_TICKS);
-        ServerPlayer other = this.bestTarget(true);
+        ServerPlayer other = this.bestTarget(onFoot);
         if (other == null) {
             this.avoided.remove(from.getUUID());
             return false;
@@ -1109,7 +1189,7 @@ public abstract class HauntEntity extends Monster {
         this.stuckTicks += 8;
         // A path that only ends early because the way is long does not count.
         boolean atEnd = path == null || path.getEndNode() == null || path.getEndNode().asVec3().distanceToSqr(this.position()) < 3 * 3;
-        if (atEnd && this.stuckTicks > UNREACHABLE_TICKS && this.stuckTicks % 40 == 0 && this.needsPath(target) && this.takeReachable(target)) return;
+        if (atEnd && this.stuckTicks > UNREACHABLE_TICKS && this.stuckTicks % 40 == 0 && this.needsPath(target) && this.takeOther(target, true)) return;
         if (this.stuckTicks > 500) this.vanish();
     }
 
@@ -1320,8 +1400,16 @@ public abstract class HauntEntity extends Monster {
 
     // ------------------------------------------------------------------ vanilla behaviour that does not fit
 
+    /** Vanilla still turns the body of a corpse towards its head. */
+    @Override
+    protected float tickHeadTurn(float yRot, float animStep) {
+        return this.isDeadOrDying() ? animStep : super.tickHeadTurn(yRot, animStep);
+    }
+
     @Override
     public boolean hurt(DamageSource source, float amount) {
+        // A sweeping sword also hits corpses. Without this the corpse would count as a watcher and vanish.
+        if (this.isDeadOrDying()) return false;
         if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return super.hurt(source, amount);
         if (this.level().isClientSide() || this.getAction() == Action.VANISH || this.getAction() == Action.SQUEEZE) return false;
         if (!this.isHunting()) {
@@ -1386,7 +1474,7 @@ public abstract class HauntEntity extends Monster {
 
     @Override
     protected SoundEvent getDeathSound() {
-        return ModRegistry.VANISH.get();
+        return ModRegistry.GROWL.get();
     }
 
     @Override

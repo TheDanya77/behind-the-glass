@@ -10,20 +10,25 @@ import dev.danya.behindtheglass.entity.SnatcherEntity;
 import dev.danya.behindtheglass.entity.TenantEntity;
 import dev.danya.behindtheglass.item.DiaryItem;
 import dev.danya.behindtheglass.item.EyeAltarBlock;
+import dev.danya.behindtheglass.item.GlassWardBlock;
 import dev.danya.behindtheglass.item.HunterSword;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.ai.village.poi.PoiType;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.MapColor;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.DeferredSpawnEggItem;
@@ -39,6 +44,8 @@ public final class ModRegistry {
     private static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, BehindTheGlass.MOD_ID);
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(BehindTheGlass.MOD_ID);
     private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(BehindTheGlass.MOD_ID);
+
+    private static final DeferredRegister<PoiType> POIS = DeferredRegister.create(Registries.POINT_OF_INTEREST_TYPE, BehindTheGlass.MOD_ID);
 
     // An open door leaves 13/16 of a block, off centre. Paths go through the middle, so anything wider than
     // 0.62 hangs on the panel. The models are bigger: they stoop, and getPickRadius() makes them easier to hit.
@@ -136,8 +143,13 @@ public final class ModRegistry {
     public static final DeferredItem<Item> GLASS_EYE = ITEMS.registerSimpleItem("glass_eye", new Item.Properties().stacksTo(16).rarity(Rarity.UNCOMMON));
     public static final DeferredBlock<EyeAltarBlock> EYE_ALTAR = BLOCKS.registerBlock("eye_altar", EyeAltarBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.DEEPSLATE)
             .strength(4, 1200).requiresCorrectToolForDrops().sound(SoundType.DEEPSLATE).noOcclusion().lightLevel(state -> state.getValue(EyeAltarBlock.EYE) ? 5 : 0));
+    public static final DeferredBlock<GlassWardBlock> GLASS_WARD = BLOCKS.registerBlock("glass_ward", GlassWardBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLUE)
+            .strength(3, 1200).sound(SoundType.LANTERN).noOcclusion().lightLevel(state -> state.getValue(GlassWardBlock.CHARGES) * 4));
+    /** The game itself remembers where they are. A broken ward is not one of them. */
+    public static final DeferredHolder<PoiType, PoiType> WARD_POI = POIS.register("glass_ward", () -> new PoiType(wardsThatHold(), 0, 1));
     static {
         ITEMS.registerSimpleBlockItem(EYE_ALTAR);
+        ITEMS.registerSimpleBlockItem(GLASS_WARD);
     }
     private static final int DIARY_PAGES = 4;
     public static final List<DeferredItem<Item>> DIARIES = IntStream.rangeClosed(1, 5)
@@ -157,6 +169,7 @@ public final class ModRegistry {
                     out.accept(MAULER_CLAW.get());
                     out.accept(GLASS_EYE.get());
                     out.accept(EYE_ALTAR.get());
+                    out.accept(GLASS_WARD.get());
                     out.accept(TENANT_EGG.get());
                     out.accept(BENT_EGG.get());
                     out.accept(KNOCKER_EGG.get());
@@ -168,6 +181,10 @@ public final class ModRegistry {
                 .build());
     }
 
+    private static Set<BlockState> wardsThatHold() {
+        return GLASS_WARD.get().getStateDefinition().getPossibleStates().stream().filter(state -> state.getValue(GlassWardBlock.CHARGES) > 0).collect(Collectors.toUnmodifiableSet());
+    }
+
     private static DeferredHolder<SoundEvent, SoundEvent> sound(String name) {
         return SOUNDS.register(name, () -> SoundEvent.createVariableRangeEvent(BehindTheGlass.id(name)));
     }
@@ -177,6 +194,7 @@ public final class ModRegistry {
         SOUNDS.register(modBus);
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
+        POIS.register(modBus);
         TABS.register(modBus);
         modBus.addListener(ModRegistry::attributes);
     }

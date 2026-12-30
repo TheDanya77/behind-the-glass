@@ -67,6 +67,7 @@ Paths are relative to `src/main/java/dev/danya/behindtheglass/`.
 | `util/CaveSpots` | Dark places in a cave from which a monster can walk to the player |
 | `haunt/StoryPlaces` | The places of the diaries (structures): one scare per place, once per server (`HauntData.places`), and the map from the first diary. The scares themselves are in `HauntDirector.placeScare()` |
 | `item/EyeAltarBlock` | The altar. With a Glass Eye it waits for the night and calls the Gallows at a random moment (`HauntDirector.callGallows()`) |
+| `item/GlassWardBlock` | The ward against the Gallows: three panes, one breaks per Gallows |
 | `haunt/EventAttempt` | One try to start an event: who would see it, and the reason for the command if it fails |
 | `util/Sight` | Line of sight that goes through glass |
 | `net/` | `ScarePayload`, `DreadPayload`, `SilencePayload` (server to client) |
@@ -84,7 +85,9 @@ Paths are relative to `src/main/java/dev/danya/behindtheglass/`.
 | `client/model/*Geometry.java`, `textures/entity/*.png` | `tools/spec.py`, painting in `tools/build_models.py` | `python tools/build_models.py . [model ...]` |
 | `entity/GallowsShape.java` (tentacle hitboxes), `gallows_dust.png` (crumbling) | written together with the Gallows model | `python tools/build_models.py . gallows` |
 | `textures/item/*`, their models, `recipe/`, `advancement/recipes/`, `loot_table/`, the tag `swords` | `tools/build_items.py` | `python tools/build_items.py .` |
-| `data/behindtheglass/structure/*.nbt`, `worldgen/`, `tags/worldgen/`, `loot_table/chests/`, everything of the altar block | `tools/build_structures.py` | `python tools/build_structures.py .` |
+| `data/behindtheglass/structure/*.nbt`, `worldgen/`, `tags/worldgen/`, `loot_table/chests/`, everything of the altar and ward blocks | `tools/build_structures.py` | `python tools/build_structures.py .` |
+| `client/model/LyingPoses.java` (how the dead lie, again after every change in `spec.py`) | `tools/build_deaths.py`, about 100 seconds | `python tools/build_deaths.py .` |
+| `*_dust.png` of the other monsters | `tools/build_models.py` | `python tools/build_models.py . dust` |
 | Recorded `sounds/*.ogg` (see `CUTS`) | `tools/import_sounds.py`, source files outside the repository in `../sounds` | `python tools/import_sounds.py ../sounds src/main/resources/assets/behindtheglass/sounds` |
 | All other `sounds/*.ogg` | `tools/make_sounds.py` | `python tools/make_sounds.py src/main/resources/assets/behindtheglass/sounds` |
 
@@ -107,7 +110,9 @@ The author wants a new `mod_version` in `gradle.properties` with **every** chang
 - **The Knocker stops `ARM_REACH` in front of a closed door.** Its head is almost a block in front of its feet, so closer means through the wood.
 - **Real speed grows with the square of `MOVEMENT_SPEED` times `huntSpeed()`.** For 1.2 times faster, multiply by 1.1. The Knocker stays just below sprinting speed (5.6 blocks per second), so that running away works.
 - **The Ripper and the Mauler move by setting its velocity**, not with navigation, except when the way on foot is short. `getSurface()` says what it holds on to, and gravity is off unless that is the floor. In its AI step `xo`, `yo`, `zo` already equal the position.
-- **In the morning they `leave()`**, they do not `vanish()`: `LEAVE` walks north, the Gallows goes to `DIE`. Whatever a monster holds or cracks has to be cleaned up there too. `DIE` also replaces the vanilla death of the Gallows (`tickDeath()`), and its ticks are shared by entity, model and `GallowsRenderer`.
+- **In the morning they `leave()`**, they do not `vanish()`: `LEAVE` walks north, the Gallows goes to `DIE`. Whatever a monster holds or cracks has to be cleaned up there too. `DIE` also replaces the vanilla death of the Gallows (`tickDeath()`), and its ticks are shared by entity, model and `HauntRenderer`.
+- **Killed monsters** also go to `DIE` (`HauntEntity.collapse()`, own counter `deadTicks`). `HauntModel.die()` moves every part straight to its place in `LyingPoses`: no spinning, the author does not want that. `HauntRenderer` crumbles the body with `*_dust.png`. A corpse must ignore hits and `vanish()`.
+- **Glass Ward:** the Gallows asks `GlassWardBlock` before it steps, crushes, grabs or rises. Wards are found through the POI type `WARD_POI`, only while `charges > 0`.
 - **After 5 seconds on one spot `changeTactic()` runs.** `checkStuck()` counts only `HUNT`, so waiting on purpose needs an action of its own, or a call to `madeProgress()`.
 - **The target can change in the middle of a hunt.** `findTarget()` stays with `targetId` until somebody else hits the monster (`provoke()`), the target is out of reach (`avoided`), or it is dead or gone. Whoever died is in `killed` for the rest of the hunt. Anything planned for one player (a door, a tunnel, an entry) must be dropped in `onTargetChanged()`, and actions aimed at one player belong in `isCommitted()`.
 - **In deep water `swimTo()` replaces `pursue()`** and sets the velocity straight towards the player. `isAfloat()` tells when. New monsters also go in the tag `can_breathe_under_water`, otherwise they drown.
