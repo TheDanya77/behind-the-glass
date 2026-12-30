@@ -39,6 +39,21 @@ public class BentEntity extends HauntEntity {
     }
 
     @Override
+    protected Arrival chooseArrival(int ceiling) {
+        return dropOrClimb(ceiling);
+    }
+
+    @Override
+    protected int climbTicks() {
+        return 45;
+    }
+
+    @Override
+    protected float buriedDepth() {
+        return 3F;
+    }
+
+    @Override
     protected void tickHunt() {
         if (this.chargeCooldown > 0) this.chargeCooldown--;
         switch (this.getAction()) {
@@ -64,7 +79,7 @@ public class BentEntity extends HauntEntity {
                 }
                 super.tickHunt();
                 if (this.tickCount % STEP_TICKS == 0 && !this.isAfloat() && this.getDeltaMovement().horizontalDistanceSqr() > 0.004) {
-                    this.playSound(ModRegistry.BENT_STEP.get(), 1.8F, 0.88F + this.random.nextFloat() * 0.2F);
+                    this.playSound(ModRegistry.BENT_STEP.get(), this.stepVolume(1.8F), 0.88F + this.random.nextFloat() * 0.2F);
                 }
             }
         }
@@ -99,7 +114,7 @@ public class BentEntity extends HauntEntity {
         double speed = Math.min(1.1, 0.36 + this.actionTicks * 0.06);
         this.smashGlass(direction);
         this.setDeltaMovement(direction.x * speed, this.getDeltaMovement().y, direction.z * speed);
-        if (this.actionTicks % CHARGE_STEP_TICKS == 0) this.playSound(ModRegistry.BENT_STEP.get(), 2.5F, 1.1F + this.random.nextFloat() * 0.15F);
+        if (this.actionTicks % CHARGE_STEP_TICKS == 0) this.playSound(ModRegistry.BENT_STEP.get(), this.stepVolume(2.5F), 1.1F + this.random.nextFloat() * 0.15F);
 
         if (target != null && this.getBoundingBox().inflate(0.72, 0.4, 0.72).intersects(target.getBoundingBox())) {
             this.strike(target, 30);

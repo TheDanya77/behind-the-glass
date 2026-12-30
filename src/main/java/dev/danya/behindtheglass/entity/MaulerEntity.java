@@ -96,6 +96,27 @@ public class MaulerEntity extends RipperEntity {
     }
 
     @Override
+    protected Arrival chooseArrival(int ceiling) {
+        return Arrival.GROUND;
+    }
+
+    @Override
+    protected int climbTicks() {
+        return 48;
+    }
+
+    @Override
+    protected float buriedDepth() {
+        return 5.4F;
+    }
+
+    /** Now everybody may know. */
+    @Override
+    protected void onArrived() {
+        this.playSound(ModRegistry.MAULER_HOWL.get(), 8.0F, 1.0F);
+    }
+
+    @Override
     protected void tickHunt() {
         this.choosePosture();
         if (this.leapCooldown > 0) this.leapCooldown--;
@@ -244,7 +265,7 @@ public class MaulerEntity extends RipperEntity {
 
     @Override
     protected void playMovingSound(boolean floor) {
-        this.playSound(ModRegistry.MAULER_STEP.get(), 5.0F, 0.92F + this.random.nextFloat() * 0.2F);
+        this.playSound(ModRegistry.MAULER_STEP.get(), this.stepVolume(5.0F), 0.92F + this.random.nextFloat() * 0.2F);
     }
 
     @Override

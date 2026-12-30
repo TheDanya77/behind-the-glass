@@ -42,7 +42,11 @@ public class HauntRenderer<T extends HauntEntity, M extends HauntModel<T>> exten
 
     @Override
     public void render(T entity, float yaw, float partialTick, PoseStack stack, MultiBufferSource buffers, int light) {
+        float offset = entity.arrivalOffset(partialTick);
+        stack.pushPose();
+        stack.translate(0, offset, 0);
         super.render(entity, yaw, partialTick, stack, buffers, light);
+        stack.popPose();
         if (entity.getAction() == Action.STAND && !entity.isInvisible() && entity.hasGlowingEyes()) EyeShine.render(entity, this.entityRenderDispatcher.camera.getPosition(), stack, buffers);
     }
 
@@ -54,7 +58,13 @@ public class HauntRenderer<T extends HauntEntity, M extends HauntModel<T>> exten
     /** The models are bigger than the hitboxes, so do not hide them at the edge of the screen. */
     @Override
     public boolean shouldRender(T entity, Frustum frustum, double x, double y, double z) {
-        return super.shouldRender(entity, frustum, x, y, z) || entity.distanceToSqr(x, y, z) < 64;
+        return super.shouldRender(entity, frustum, x, y, z) || entity.distanceToSqr(x, y, z) < 64 || entity.arrivalOffset(1) != 0;
+    }
+
+    /** No shadow on the ground before it is there. */
+    @Override
+    protected float getShadowRadius(T entity) {
+        return super.getShadowRadius(entity) * Math.max(0, 1 - Math.abs(entity.arrivalOffset(1)));
     }
 
     @Override

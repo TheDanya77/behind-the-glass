@@ -159,6 +159,29 @@ public class RipperEntity extends HauntEntity {
     }
 
     @Override
+    protected Arrival chooseArrival(int ceiling) {
+        return dropOrClimb(ceiling);
+    }
+
+    @Override
+    protected int climbTicks() {
+        return 28;
+    }
+
+    @Override
+    protected float buriedDepth() {
+        return 3F;
+    }
+
+    /** It may have been on a wall before. */
+    @Override
+    public void startArrival() {
+        this.stopDigging();
+        this.letGo();
+        super.startArrival();
+    }
+
+    @Override
     protected void tickHunt() {
         if (this.refusedTicks > 0) this.refusedTicks--;
         if (this.ambushCooldown > 0) this.ambushCooldown--;
@@ -196,8 +219,8 @@ public class RipperEntity extends HauntEntity {
     }
 
     protected void playMovingSound(boolean floor) {
-        this.playSound(ModRegistry.RIPPER_STEP.get(), 1.8F, (floor ? 0.9F : 1.15F) + this.random.nextFloat() * 0.2F);
-        if (!floor && this.tickCount % (STEP_TICKS * 2) == 0) this.playSound(ModRegistry.SKITTER.get(), 1.4F, 1.0F);
+        this.playSound(ModRegistry.RIPPER_STEP.get(), this.stepVolume(1.8F), (floor ? 0.9F : 1.15F) + this.random.nextFloat() * 0.2F);
+        if (!floor && this.tickCount % (STEP_TICKS * 2) == 0) this.playSound(ModRegistry.SKITTER.get(), this.stepVolume(1.4F), 1.0F);
     }
 
     protected float callVolume() {

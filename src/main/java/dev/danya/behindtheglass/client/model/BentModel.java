@@ -119,4 +119,11 @@ public class BentModel extends HauntModel<BentEntity> {
         this.abdomen.xRot -= Mth.sin(phase * 1.2F - 0.9F) * 0.2F * power * swim;
         this.hair.xRot += swim * 0.4F;
     }
+
+    @Override
+    protected void arrive(float climb, float drop, float land, float age) {
+        this.arriveLevel(climb, drop, land);
+        // The front hands look for something to hold on to.
+        for (int i = 0; i < 2; i++) this.upper[i].yRot += claw(age, i) * 0.5F * (climb + drop);
+    }
 }

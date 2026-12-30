@@ -173,4 +173,14 @@ public class TenantModel extends HauntModel<TenantEntity> {
         }
         this.hairB.xRot += Mth.sin(phase) * 0.12F * swim;
     }
+
+    @Override
+    protected void arrive(float climb, float drop, float land, float age) {
+        if (climb <= 0) return;
+        for (int side = 0; side < 2; side++) {
+            this.arm[side].xRot = to(this.arm[side].xRot, -168 + claw(age, side) * 16, climb);
+            this.fore[side].xRot = to(this.fore[side].xRot, -14 - claw(age, side) * 14, climb);
+        }
+        this.head.zRot += climb * 0.55F;
+    }
 }

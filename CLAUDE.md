@@ -98,6 +98,8 @@ The author wants a new `mod_version` in `gradle.properties` with **every** chang
 
 - **Enum order matters.** `Action.isHunting()` and `HauntEvent.isHunt()` compare ordinals. Watching actions go before `HUNT`, normal events before `HUNT_TENANT`.
 - **Use `Sight`, not `hasLineOfSight()`.** Vanilla treats glass as a wall.
+- **Whatever moves arrives with an animation** (`Arrival`, `HauntEntity.startArrival()`, called by `HauntDirector.spawn()` for every action but `STAND`). The entity is in its place from the first tick and does nothing until it is over; only the model is drawn lower or higher. Such a hunter may start in view. The Gallows has its own way (`RISE`), and all its hunts begin with it.
+- **Step sounds go through `stepVolume()`**, so that they do not start suddenly.
 - **Monsters must not appear while a player is looking.** Check `attempt.observed()` (in `HauntDirector`) or `Sight.spotObserved()` before every spawn. Exceptions: the bedside visitor, and hunts started by a command, which only avoid the eyes of the victim.
 - **Heightmaps know nothing about caves.** Under the ground use `CaveSpots`, and in dimensions with a ceiling the heightmap is the bedrock roof.
 - **Leave with `vanish()`**, not `discard()`, so the exit is hidden or animated.

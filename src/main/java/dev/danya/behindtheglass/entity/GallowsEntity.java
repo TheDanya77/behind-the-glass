@@ -611,6 +611,12 @@ public class GallowsEntity extends HauntEntity implements Grip.Holder {
         }
     }
 
+    /** It has its own way, see rise(). */
+    @Override
+    protected Arrival chooseArrival(int ceiling) {
+        return Arrival.NONE;
+    }
+
     /** Comes out of the ground instead of appearing. Nobody has to look away for it. */
     public static boolean rise(ServerPlayer victim, Vec3 ground) {
         GallowsEntity giant = ModRegistry.GALLOWS.get().create(victim.serverLevel());

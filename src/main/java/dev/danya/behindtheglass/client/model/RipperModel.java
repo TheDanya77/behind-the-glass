@@ -141,4 +141,11 @@ public class RipperModel extends HauntModel<RipperEntity> {
             }
         }
     }
+
+    @Override
+    protected void arrive(float climb, float drop, float land, float age) {
+        this.arriveLevel(climb, drop, land);
+        // The front hands look for something to hold on to.
+        for (int i = 0; i < 2; i++) this.upper[i].yRot += claw(age, i) * 0.5F * (climb + drop);
+    }
 }

@@ -132,6 +132,12 @@ public class MimicEntity extends TenantEntity {
         return this.getAction() == Action.TRANSFORM ? Math.max(0, this.getActionTicks() - 1 + partialTick) : 0;
     }
 
+    /** A player is simply there. */
+    @Override
+    protected Arrival chooseArrival(int ceiling) {
+        return this.isDisguised() ? Arrival.NONE : super.chooseArrival(ceiling);
+    }
+
     // ------------------------------------------------------------------ pretending
 
     @Override

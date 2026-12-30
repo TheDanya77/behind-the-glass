@@ -68,6 +68,22 @@ public class TenantEntity extends HauntEntity {
     }
 
     @Override
+    protected int climbTicks() {
+        return 62;
+    }
+
+    @Override
+    protected float buriedDepth() {
+        return 4.6F;
+    }
+
+    @Override
+    protected void tickArrival() {
+        super.tickArrival();
+        if (this.getAction() == Action.GLASS && this.window != null && !this.insideHome) this.stayAtGlass(this.window.out().getOpposite().toYRot());
+    }
+
+    @Override
     protected void tickWatch() {
         if (this.attackAfter && this.window != null) {
             this.tickBreakIn();
@@ -200,6 +216,6 @@ public class TenantEntity extends HauntEntity {
 
     @Override
     protected void playStepSound(BlockPos pos, net.minecraft.world.level.block.state.BlockState state) {
-        this.playSound(ModRegistry.TENANT_STEP.get(), this.creeping ? 1.2F : 2.0F, 0.95F + this.random.nextFloat() * 0.1F);
+        this.playSound(ModRegistry.TENANT_STEP.get(), this.stepVolume(this.creeping ? 1.2F : 2.0F), 0.95F + this.random.nextFloat() * 0.1F);
     }
 }

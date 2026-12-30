@@ -157,4 +157,9 @@ public class SnatcherModel extends HauntModel<SnatcherEntity> {
         float t = Mth.positiveModulo(phase / Mth.TWO_PI, 1);
         return t < 0.66F ? Mth.sin(t / 0.66F * Mth.HALF_PI) : Mth.cos((t - 0.66F) / 0.34F * Mth.HALF_PI);
     }
+
+    @Override
+    protected void arrive(float climb, float drop, float land, float age) {
+        this.arriveLevel(climb, drop, land);
+    }
 }

@@ -185,4 +185,14 @@ public class MaulerModel extends HauntModel<MaulerEntity> {
             this.paw[i].xRot += 0.7F * swim;
         }
     }
+
+    @Override
+    protected void arrive(float climb, float drop, float land, float age) {
+        if (climb <= 0) return;
+        for (int side = 0; side < 2; side++) {
+            this.arm[side].xRot = to(this.arm[side].xRot, -160 + claw(age * 1.5F, side) * 26, climb);
+            this.fore[side].xRot = to(this.fore[side].xRot, -20 - claw(age * 1.5F, side) * 18, climb);
+        }
+        this.jaw.xRot += climb * 24 * DEG;
+    }
 }

@@ -63,6 +63,16 @@ public class KnockerEntity extends HauntEntity {
     }
 
     @Override
+    protected int climbTicks() {
+        return 55;
+    }
+
+    @Override
+    protected float buriedDepth() {
+        return 4.4F;
+    }
+
+    @Override
     protected void tickWatch() {
         if (this.door == null || this.getAction() != Action.KNOCK) {
             super.tickWatch();
@@ -228,7 +238,7 @@ public class KnockerEntity extends HauntEntity {
 
     @Override
     protected void playStepSound(BlockPos pos, BlockState state) {
-        this.playSound(ModRegistry.FOOTSTEP.get(), 2.0F, 0.75F + this.random.nextFloat() * 0.12F);
+        this.playSound(ModRegistry.FOOTSTEP.get(), this.stepVolume(2.0F), 0.75F + this.random.nextFloat() * 0.12F);
     }
     @Override
     protected void startScare(ServerPlayer target) {

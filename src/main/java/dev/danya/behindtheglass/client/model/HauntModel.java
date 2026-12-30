@@ -38,6 +38,7 @@ public abstract class HauntModel<T extends HauntEntity> extends HierarchicalMode
         float speed = Math.min(limbSwingAmount, 1);
         float swim = this.swimWeight(entity, partialTick);
         this.animate(entity, limbSwing, speed * (1 - swim), age, partialTick, headYaw * DEG, headPitch * DEG);
+        this.arrive(entity.climbing(partialTick), entity.dropping(partialTick), entity.landing(partialTick), age);
         if (swim <= 0) return;
         // Treads water slowly, and pulls harder the faster it is.
         this.stroke(entity, swim, age * 0.12F + limbSwing * 0.22F, 0.55F + 0.45F * speed, partialTick);
@@ -48,6 +49,26 @@ public abstract class HauntModel<T extends HauntEntity> extends HierarchicalMode
     protected float swimWeight(T entity, float partialTick) {
         return entity.swim(partialTick) * (1 - blend(entity, partialTick, Action.SCARE, Action.GLASS, Action.CLING, Action.KNOCK, Action.SLAM, Action.DIG,
                 Action.WINDUP, Action.CHARGE, Action.STUNNED, Action.LIFT, Action.FLEE, Action.TRANSFORM));
+    }
+
+    /**
+     * On top of the pose from animate(), each 0..1.
+     *
+     * @param climb digging itself out of the ground
+     * @param drop hanging from a ceiling and falling
+     * @param land crouching after the fall
+     */
+    protected void arrive(float climb, float drop, float land, float age) {}
+
+    /** For those on many legs: head first out of the ground, and head first down from the ceiling. */
+    protected void arriveLevel(float climb, float drop, float land) {
+        this.root.xRot += (drop * 70 - climb * 65) * DEG;
+        this.root.y += land * 7;
+    }
+
+    /** One hand after the other. */
+    protected static float claw(float age, int side) {
+        return Mth.sin(age * 0.45F + side * Mth.PI);
     }
 
     /**

@@ -117,7 +117,7 @@ public class SnatcherEntity extends HauntEntity implements Grip.Holder {
             this.beat = 0;
         } else if (this.beat++ % BEAT_TICKS == 0) {
             // Played here and not on the server, so that it fits to the picture.
-            this.level().playLocalSound(this.getX(), this.getY() + 2, this.getZ(), ModRegistry.WING.get(), SoundSource.HOSTILE, 3.5F, 0.94F + this.random.nextFloat() * 0.12F, false);
+            this.level().playLocalSound(this.getX(), this.getY() + 2 + this.arrivalOffset(1), this.getZ(), ModRegistry.WING.get(), SoundSource.HOSTILE, Mth.lerp(this.arrivalProgress(), 0.5F, 3.5F), 0.94F + this.random.nextFloat() * 0.12F, false);
         }
     }
 
@@ -145,6 +145,35 @@ public class SnatcherEntity extends HauntEntity implements Grip.Holder {
         this.setNoGravity(airborne);
     }
 
+    // ------------------------------------------------------------------ arriving
+
+    @Override
+    protected Arrival chooseArrival(int ceiling) {
+        return ceiling < 0 ? Arrival.FLY : dropOrClimb(ceiling);
+    }
+
+    @Override
+    protected int climbTicks() {
+        return 45;
+    }
+
+    @Override
+    protected float buriedDepth() {
+        return 3.6F;
+    }
+
+    @Override
+    public void startArrival() {
+        super.startArrival();
+        this.setAirborne(this.getArrival() == Arrival.FLY);
+    }
+
+    @Override
+    protected void endArrival() {
+        if (this.getArrival() == Arrival.FLY) this.setAirborne(false);
+        super.endArrival();
+    }
+
     // ------------------------------------------------------------------ hunting
 
     @Override
@@ -168,7 +197,7 @@ public class SnatcherEntity extends HauntEntity implements Grip.Holder {
                 }
                 super.tickHunt();
                 if (this.tickCount % STEP_TICKS == 0 && !this.isAfloat() && this.getDeltaMovement().horizontalDistanceSqr() > 0.004) {
-                    this.playSound(ModRegistry.SKITTER.get(), 1.6F, 0.7F + this.random.nextFloat() * 0.15F);
+                    this.playSound(ModRegistry.SKITTER.get(), this.stepVolume(1.6F), 0.7F + this.random.nextFloat() * 0.15F);
                 }
             }
         }

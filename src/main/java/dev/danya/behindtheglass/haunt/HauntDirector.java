@@ -69,11 +69,13 @@ public final class HauntDirector {
     /** Far enough to hear it and see it come running on four legs. */
     private static final double MAULER_DISTANCE = 44;
     /** It should be a shape behind the trees first. Not further, because the world has to be loaded there. */
-    private static final double GALLOWS_DISTANCE = 62;
+    /** Water or your home all around: it looks for a place further away. */
+    private static final int RISE_NEAR_TRIES = 40;
+    private static final int RISE_TRIES = 120;
+    private static final int RISE_FARTHEST = 90;
     private static final double GALLOWS_WATCH_DISTANCE = 78;
     private static final double GALLOWS_DREAD = 90;
-    /** Most of the time it digs itself out, sometimes right in front of you. Otherwise it walks up from far away as before. */
-    private static final float GALLOWS_RISES = 0.7F;
+    /** Always out of the ground. Every third time right in front of you, or behind you. */
     private static final float GALLOWS_CLOSE = 0.35F;
     /** It may walk over a house, but it does not come up inside. */
     private static final double RISE_FROM_HOME = 24;
@@ -87,6 +89,10 @@ public final class HauntDirector {
     private static final int DIGGER_MAX_DEPTH = 45;
     private static final double DARK_DISTANCE = 18;
     private static final double DARK_SPREAD = 12;
+    /** So often a hunter comes out of the ground or the air in front of your eyes and not behind your back. */
+    private static final float ARRIVES_IN_VIEW = 0.5F;
+    private static final double IN_VIEW_ANGLE = 1.3;
+    private static final int IN_VIEW_TRIES = 16;
     private static final int EYES_MIN = 14;
     private static final int EYES_MAX = 24;
     private static final int EYES_MAX_LIGHT = 2;
@@ -350,7 +356,7 @@ public final class HauntDirector {
             case FIGURE -> figure(attempt, player);
             case WATCH_TREES -> watchTrees(attempt, player, layout, 1);
             case WATCH_TREES_GROUP -> watchTrees(attempt, player, layout, 4);
-            case WATCH_GALLOWS -> gallows(attempt, player, GALLOWS_WATCH_DISTANCE, Action.STAND);
+            case WATCH_GALLOWS -> watchGallows(attempt, player);
             case WATCH_WINDOW -> watchWindow(attempt, player, layout, false);
             case WATCH_UPPER -> watchUpper(attempt, player, layout);
             case WATCH_FROM_INSIDE -> watchFromInside(attempt, player, layout);
@@ -370,7 +376,7 @@ public final class HauntDirector {
             case HUNT_RIPPER -> huntFromDark(attempt, player, ModRegistry.RIPPER.get());
             case HUNT_MAULER -> huntFromDark(attempt, player, ModRegistry.MAULER.get());
             case HUNT_SNATCHER -> huntFromDark(attempt, player, ModRegistry.SNATCHER.get());
-            case HUNT_GALLOWS -> gallows(attempt, player, GALLOWS_DISTANCE, Action.HUNT);
+            case HUNT_GALLOWS -> huntGallows(attempt, player);
         };
         if (done && event.isHunt()) {
             haunt.calmDown();
@@ -465,6 +471,8 @@ public final class HauntDirector {
         monster.setVictim(player);
         monster.setAction(action);
         if (inStoryPlace) monster.stayByDay();
+        // Whatever only stands somewhere should simply be there when you turn around.
+        if (action != Action.STAND) monster.startArrival();
         return player.serverLevel().addFreshEntity(monster) ? monster : null;
     }
 
@@ -743,8 +751,14 @@ public final class HauntDirector {
         HomeLayout layout = haunt(player).layout;
         List<BlockPos> spots = CaveSpots.find(player.level(), player.blockPosition(), DARK_DISTANCE, DARK_DISTANCE + DARK_SPREAD);
         Collections.shuffle(spots, new Random(player.getRandom().nextLong()));
+        if (layout != null) spots.removeIf(layout::contains);
+        if (player.getRandom().nextFloat() < ARRIVES_IN_VIEW) {
+            for (BlockPos spot : spots) {
+                Vec3 pos = Vec3.atBottomCenterOf(spot);
+                if (Sight.canSeePoint(player, pos.add(0, 1, 0), Math.cos(IN_VIEW_ANGLE / 2), DARK_DISTANCE + DARK_SPREAD)) return startHunt(attempt, player, type, pos);
+            }
+        }
         for (BlockPos spot : spots) {
-            if (layout != null && layout.contains(spot)) continue;
             Vec3 pos = Vec3.atBottomCenterOf(spot);
             if (!attempt.observed(pos)) return startHunt(attempt, player, type, pos);
         }
@@ -759,8 +773,10 @@ public final class HauntDirector {
         RandomSource random = player.getRandom();
         boolean digs = type == ModRegistry.RIPPER.get() || type == ModRegistry.MAULER.get();
         int maxDepth = digs ? DIGGER_MAX_DEPTH : CaveSpots.DEEP;
+        boolean inView = random.nextFloat() < ARRIVES_IN_VIEW;
         for (int i = 0; i < 40; i++) {
-            double angle = random.nextDouble() * Math.PI * 2;
+            boolean ahead = inView && i < IN_VIEW_TRIES;
+            double angle = ahead ? player.getYRot() * Mth.DEG_TO_RAD + Mth.HALF_PI + (random.nextDouble() - 0.5) * IN_VIEW_ANGLE : random.nextDouble() * Math.PI * 2;
             double distance = from + random.nextDouble() * DARK_SPREAD;
             BlockPos column = BlockPos.containing(player.getX() + Math.cos(angle) * distance, player.getY(), player.getZ() + Math.sin(angle) * distance);
             if (!level.isLoaded(column)) continue;
@@ -768,16 +784,13 @@ public final class HauntDirector {
             if (!level.canSeeSky(player.blockPosition()) && Math.abs(ground.getY() - player.getY()) >= maxDepth) continue;
             if (!level.getFluidState(ground.below()).isEmpty()) continue;
             Vec3 pos = Vec3.atBottomCenterOf(ground);
-            if (!attempt.observed(pos)) return startHunt(attempt, player, type, pos);
+            if (ahead ? Sight.clear(level, player.getEyePosition(), pos.add(0, 1, 0)) : !attempt.observed(pos)) return startHunt(attempt, player, type, pos);
         }
         return attempt.fail(!deep ? "no_ground" : type == ModRegistry.MAULER.get() ? "too_deep" : "no_cave", (int) from, (int) (from + DARK_SPREAD));
     }
 
     private static boolean startHunt(EventAttempt attempt, ServerPlayer player, EntityType<? extends HauntEntity> type, Vec3 pos) {
-        if (spawn(player, type, pos, player.position(), Action.HUNT) == null) return attempt.fail("spawn");
-        boolean howls = type == ModRegistry.MAULER.get();
-        playTo(player, arrivalSound(type), pos.add(0, 1, 0), howls ? 8.0F : 2.0F, howls ? 1.0F : 0.7F);
-        return true;
+        return spawn(player, type, pos, player.position(), Action.HUNT) != null || attempt.fail("spawn");
     }
 
     /** In any direction, also where somebody looks. */
@@ -786,9 +799,9 @@ public final class HauntDirector {
         RandomSource random = player.getRandom();
         HomeCandidate home = haunt(player).homeNear(player, 128);
         boolean close = random.nextFloat() < GALLOWS_CLOSE;
-        for (int i = 0; i < 40; i++) {
+        for (int i = 0; i < RISE_TRIES; i++) {
             double angle = random.nextDouble() * Math.PI * 2;
-            double distance = close ? 24 + random.nextDouble() * 8 : 34 + random.nextDouble() * 28;
+            double distance = i >= RISE_NEAR_TRIES ? 40 + random.nextDouble() * (RISE_FARTHEST - 40) : close ? 24 + random.nextDouble() * 8 : 34 + random.nextDouble() * 28;
             BlockPos column = BlockPos.containing(player.getX() + Math.cos(angle) * distance, player.getY(), player.getZ() + Math.sin(angle) * distance);
             if (!level.isLoaded(column)) continue;
             BlockPos ground = level.getHeightmapPos(Heightmap.Types.OCEAN_FLOOR, column);
@@ -849,16 +862,21 @@ public final class HauntDirector {
         return true;
     }
 
+    private static boolean huntGallows(EventAttempt attempt, ServerPlayer player) {
+        if (player.level().dimensionType().hasCeiling()) return attempt.fail("ceiling");
+        if (riseNear(player)) return true;
+        return attempt.fail(CaveSpots.isDeep(player.level(), player.blockPosition()) ? "too_deep" : "no_ground", 24, RISE_FARTHEST);
+    }
+
     /** Behind the player, on land that is about as high as theirs. */
-    private static boolean gallows(EventAttempt attempt, ServerPlayer player, double from, Action action) {
+    private static boolean watchGallows(EventAttempt attempt, ServerPlayer player) {
         ServerLevel level = player.serverLevel();
         // The heightmap there is the bedrock roof.
         if (level.dimensionType().hasCeiling()) return attempt.fail("ceiling");
         RandomSource random = player.getRandom();
-        if (action == Action.HUNT && random.nextFloat() < GALLOWS_RISES && riseNear(player)) return true;
         for (int i = 0; i < 60; i++) {
             double angle = random.nextDouble() * Math.PI * 2;
-            double distance = from + random.nextDouble() * 14;
+            double distance = GALLOWS_WATCH_DISTANCE + random.nextDouble() * 14;
             BlockPos column = BlockPos.containing(player.getX() + Math.cos(angle) * distance, player.getY(), player.getZ() + Math.sin(angle) * distance);
             if (!level.isLoaded(column)) continue;
             Vec3 pos = Vec3.atBottomCenterOf(level.getHeightmapPos(Heightmap.Types.OCEAN_FLOOR, column));
@@ -867,19 +885,9 @@ public final class HauntDirector {
             boolean observed = false;
             for (int height = 0; height <= 48 && !observed; height += 12) observed = attempt.observed(pos.add(0, height, 0));
             if (observed) continue;
-            if (spawn(player, ModRegistry.GALLOWS.get(), pos, player.position(), action) == null) return false;
-            if (action == Action.HUNT) playTo(player, ModRegistry.GALLOWS_CALL.get(), pos.add(0, 33, 0), 9, 0.8F);
-            return true;
+            return spawn(player, ModRegistry.GALLOWS.get(), pos, player.position(), Action.STAND) != null;
         }
-        return attempt.fail(CaveSpots.isDeep(level, player.blockPosition()) ? "too_deep" : "no_ground", (int) from, (int) from + 14);
-    }
-
-    private static SoundEvent arrivalSound(EntityType<?> type) {
-        if (type == ModRegistry.BENT.get()) return ModRegistry.SCREECH.get();
-        if (type == ModRegistry.RIPPER.get()) return ModRegistry.RIPPER_CALL.get();
-        if (type == ModRegistry.MAULER.get()) return ModRegistry.MAULER_HOWL.get();
-        if (type == ModRegistry.SNATCHER.get()) return ModRegistry.SNATCHER_CALL.get();
-        return ModRegistry.STINGER.get();
+        return attempt.fail(CaveSpots.isDeep(level, player.blockPosition()) ? "too_deep" : "no_ground", (int) GALLOWS_WATCH_DISTANCE, (int) GALLOWS_WATCH_DISTANCE + 14);
     }
 
     // ------------------------------------------------------------------ sleeping

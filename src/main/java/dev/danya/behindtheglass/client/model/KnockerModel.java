@@ -171,4 +171,13 @@ public class KnockerModel extends HauntModel<KnockerEntity> {
         this.footL.xRot = to(this.footL.xRot, 52, swim);
         this.footR.xRot = to(this.footR.xRot, 52, swim);
     }
+
+    @Override
+    protected void arrive(float climb, float drop, float land, float age) {
+        if (climb <= 0) return;
+        this.armR.xRot = to(this.armR.xRot, -165 + claw(age, 0) * 14, climb);
+        this.armL.xRot = to(this.armL.xRot, -165 + claw(age, 1) * 14, climb);
+        this.foreR.xRot = to(this.foreR.xRot, -12, climb);
+        this.foreL.xRot = to(this.foreL.xRot, -12, climb);
+    }
 }

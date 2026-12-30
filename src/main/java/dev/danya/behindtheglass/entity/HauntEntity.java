@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -28,9 +29,12 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.Difficulty;
+import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.SpawnGroupData;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
@@ -38,7 +42,10 @@ import net.minecraft.world.entity.ai.util.DefaultRandomPos;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.ServerLevelAccessor;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.pathfinder.Path;
@@ -54,7 +61,19 @@ public abstract class HauntEntity extends Monster {
     private static final EntityDataAccessor<Integer> ACTION = SynchedEntityData.defineId(HauntEntity.class, EntityDataSerializers.INT);
     /** Height of the thing it looks through, above its feet. */
     private static final EntityDataAccessor<Float> LOOK_HEIGHT = SynchedEntityData.defineId(HauntEntity.class, EntityDataSerializers.FLOAT);
+    /** How it is arriving right now, see Arrival.pack(). 0 when it is there. */
+    private static final EntityDataAccessor<Integer> ARRIVAL = SynchedEntityData.defineId(HauntEntity.class, EntityDataSerializers.INT);
     private static final byte EVENT_ATTACK = 4;
+    private static final int WINDOW_ARRIVAL_TICKS = 45;
+    private static final int FLY_TICKS = 50;
+    /** Never the same twice. */
+    private static final int ARRIVAL_SPREAD = 20;
+    /** A ceiling or a treetop higher than this is too far to fall, and one lower than that is not worth it. */
+    private static final int MAX_CEILING = 16;
+    protected static final int MIN_CEILING = 4;
+    /** The first steps are almost silent, otherwise they would tell exactly when it appeared. */
+    private static final int STEPS_FADE_TICKS = 70;
+    private static final float FIRST_STEPS = 0.12F;
     private static final int SCARE_TICKS = 24;
     private static final int MAX_HUNT_TICKS = 2400;
     /** Where to look for a low ceiling, in blocks in front of the feet. The upper body leans far ahead and needs time to go down. */
@@ -137,6 +156,18 @@ public abstract class HauntEntity extends Monster {
     private boolean undaunted;
     private int leaveBlocked;
 
+    private int arriveTicks;
+    private int sinceArrival = STEPS_FADE_TICKS;
+
+    // Client: where the model is drawn while it arrives.
+    private int arriving;
+    private float arriveOffset;
+    private float arriveOffsetOld;
+    private float arrivePose;
+    private float arrivePoseOld;
+    private float arriveCrouch;
+    private float arriveCrouchOld;
+
     // Client animation state: every action fades in and out.
     private final float[] blend = new float[Action.ALL.length];
     private final float[] blendOld = new float[Action.ALL.length];
@@ -165,6 +196,7 @@ public abstract class HauntEntity extends Monster {
         super.defineSynchedData(builder);
         builder.define(ACTION, Action.HUNT.ordinal());
         builder.define(LOOK_HEIGHT, 2.4F);
+        builder.define(ARRIVAL, 0);
     }
 
     @Override
@@ -319,6 +351,185 @@ public abstract class HauntEntity extends Monster {
         if (this.getAction() == Action.HUNT) this.actionTicks = 0;
     }
 
+    // ------------------------------------------------------------------ arriving
+
+    /** Which way this one comes when it hunts. The ceiling is in blocks above its feet, -1 if there is none near. */
+    protected Arrival chooseArrival(int ceiling) {
+        return Arrival.GROUND;
+    }
+
+    /** From below the ground to its full height, in ticks. */
+    protected int climbTicks() {
+        return 50;
+    }
+
+    /** Deep enough that nothing of it sticks out, not even its raised hands. */
+    protected float buriedDepth() {
+        return 4.2F;
+    }
+
+    protected static Arrival dropOrClimb(int ceiling) {
+        return ceiling >= MIN_CEILING ? Arrival.DROP : Arrival.GROUND;
+    }
+
+    /** Call this when it is in its place and knows what it is going to do there. */
+    public void startArrival() {
+        int ceiling = this.ceilingAbove();
+        Arrival kind = switch (this.getAction()) {
+            case GLASS -> Arrival.SILL;
+            case CLING -> Arrival.WALL;
+            default -> this.chooseArrival(ceiling);
+        };
+        int ticks = switch (kind) {
+            case NONE -> 0;
+            case GROUND -> this.climbTicks() + this.random.nextInt(ARRIVAL_SPREAD);
+            case DROP -> Arrival.HANG_TICKS + Arrival.fallTicks(ceiling) + Arrival.LAND_TICKS;
+            case FLY -> FLY_TICKS;
+            case SILL, WALL -> WINDOW_ARRIVAL_TICKS + this.random.nextInt(ARRIVAL_SPREAD);
+        };
+        this.arriveTicks = 0;
+        this.sinceArrival = 0;
+        this.entityData.set(ARRIVAL, kind.pack(Math.max(0, ceiling), ticks));
+    }
+
+    private int ceilingAbove() {
+        BlockPos feet = BlockPos.containing(this.position().add(0, 0.2, 0));
+        for (int i = 2; i <= MAX_CEILING; i++) {
+            if (!this.level().getBlockState(feet.above(i)).getCollisionShape(this.level(), feet.above(i)).isEmpty()) return i;
+        }
+        return -1;
+    }
+
+    public Arrival getArrival() {
+        return Arrival.kind(this.entityData.get(ARRIVAL));
+    }
+
+    protected boolean isArriving() {
+        return this.getArrival() != Arrival.NONE;
+    }
+
+    /** It is really there now. */
+    protected void onArrived() {}
+
+    /** Also when it has to go before it was there. */
+    protected void endArrival() {
+        this.entityData.set(ARRIVAL, 0);
+    }
+
+    protected void tickArrival() {
+        this.stopMoving();
+        int packed = this.entityData.get(ARRIVAL);
+        int time = ++this.arriveTicks;
+        ServerPlayer victim = this.victim();
+        if (victim != null && this.getAction() == Action.HUNT) this.face(victim.getEyePosition(), 5);
+        this.arrivalEffects(Arrival.kind(packed), Arrival.height(packed), time, Arrival.ticks(packed));
+        if (time < Arrival.ticks(packed)) return;
+        this.endArrival();
+        this.madeProgress();
+        this.onArrived();
+    }
+
+    /** Starts quietly and swells. What comes to a door or a window should not be heard from the bed. */
+    private void arrivalEffects(Arrival kind, int height, int time, int ticks) {
+        float progress = (float) time / ticks;
+        float loud = this.getAction() == Action.HUNT ? 1 : 0.25F;
+        switch (kind) {
+            case GROUND -> {
+                if (progress > 0.9F) return;
+                if (time % 6 == 1) this.crumble(0, 0.6F + 1.6F * progress, loud, 10);
+                // The second heave, when the body comes.
+                if (time == (int) (ticks * 0.58F)) {
+                    this.crumble(0, 2.4F, loud, 40);
+                    this.playSound(ModRegistry.BONE_CRACK.get(), 1.6F * loud, 0.6F);
+                }
+            }
+            case DROP -> {
+                if (time == 2 || time == 11) this.crumble(height, 0.9F, loud, 12);
+                if (time == Arrival.HANG_TICKS + Arrival.fallTicks(height)) {
+                    this.crumble(0, 2.2F, loud, 30);
+                    this.playSound(ModRegistry.BONE_CRACK.get(), 1.8F * loud, 0.75F);
+                }
+            }
+            case WALL -> {
+                if (time == ticks / 3) this.playSound(ModRegistry.SCRATCH.get(), 0.35F, 0.7F);
+            }
+            default -> {}
+        }
+    }
+
+    /** Pieces of the block it comes out of, and their sound. Nothing is broken. */
+    private void crumble(int height, float volume, float loud, int pieces) {
+        if (!(this.level() instanceof ServerLevel level)) return;
+        BlockPos pos = BlockPos.containing(this.position().add(0, height > 0 ? height + 0.2 : -0.5, 0));
+        BlockState state = level.getBlockState(pos);
+        if (state.isAir()) state = Blocks.DIRT.defaultBlockState();
+        SoundType sound = state.getSoundType(level, pos, this);
+        level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, state), this.getX(), this.getY() + (height > 0 ? height - 0.1 : 0.15), this.getZ(), pieces, 0.45, 0.08, 0.45, 0.08);
+        level.playSound(null, this.getX(), this.getY() + height, this.getZ(), sound.getBreakSound(), SoundSource.HOSTILE, volume * loud, 0.55F + this.random.nextFloat() * 0.15F);
+    }
+
+    /** The volume of a step: it swells during the first seconds. */
+    protected float stepVolume(float volume) {
+        return volume * Mth.lerp(Math.min(1, (float) this.sinceArrival / STEPS_FADE_TICKS), FIRST_STEPS, 1);
+    }
+
+    @Override
+    public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (!ARRIVAL.equals(key) || !this.level().isClientSide() || !this.isArriving()) return;
+        // Before the first frame, otherwise it would flash up in its place.
+        this.arriving = this.entityData.get(ARRIVAL);
+        this.arriveTicks = 0;
+        this.arriveOffset = this.arriveOffsetOld = Arrival.offset(this.arriving, 0, this.buriedDepth());
+        this.arrivePose = this.arrivePoseOld = Arrival.pose(this.arriving, 0);
+        this.arriveCrouch = this.arriveCrouchOld = 0;
+    }
+
+    private void animateArrival() {
+        this.arriveOffsetOld = this.arriveOffset;
+        this.arrivePoseOld = this.arrivePose;
+        this.arriveCrouchOld = this.arriveCrouch;
+        if (this.arriving == 0) return;
+        this.arriveTicks++;
+        boolean ended = !this.isArriving();
+        this.arriveOffset = ended ? Mth.approach(this.arriveOffset, 0, 0.5F) : Arrival.offset(this.arriving, this.arriveTicks, this.buriedDepth());
+        this.arrivePose = ended ? Mth.approach(this.arrivePose, 0, 0.2F) : Arrival.pose(this.arriving, this.arriveTicks);
+        this.arriveCrouch = ended ? Mth.approach(this.arriveCrouch, 0, 0.2F) : Arrival.crouch(this.arriving, this.arriveTicks);
+        if (ended && this.arriveOffset == 0 && this.arrivePose == 0 && this.arriveCrouch == 0) this.arriving = 0;
+    }
+
+    /** Blocks the model is drawn above its real place, or below it. */
+    public float arrivalOffset(float partialTick) {
+        return Mth.lerp(partialTick, this.arriveOffsetOld, this.arriveOffset);
+    }
+
+    /** 0..1: digging itself out of the ground. */
+    public float climbing(float partialTick) {
+        return Arrival.kind(this.arriving) == Arrival.GROUND ? Mth.lerp(partialTick, this.arrivePoseOld, this.arrivePose) : 0;
+    }
+
+    /** 0..1: hanging from a ceiling or falling. */
+    public float dropping(float partialTick) {
+        return Arrival.kind(this.arriving) == Arrival.DROP ? Mth.lerp(partialTick, this.arrivePoseOld, this.arrivePose) : 0;
+    }
+
+    /** 0..1: down on the ground after a fall. */
+    public float landing(float partialTick) {
+        return Mth.lerp(partialTick, this.arriveCrouchOld, this.arriveCrouch);
+    }
+
+    /** 0..1, for sounds that belong to the picture. */
+    protected float arrivalProgress() {
+        return this.isArriving() ? Mth.clamp((float) this.arriveTicks / Math.max(1, Arrival.ticks(this.entityData.get(ARRIVAL))), 0, 1) : 1;
+    }
+
+    @Nullable
+    @Override
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty, MobSpawnType reason, @Nullable SpawnGroupData data) {
+        if (reason == MobSpawnType.SPAWN_EGG) this.startArrival();
+        return super.finalizeSpawn(level, difficulty, reason, data);
+    }
+
     // ------------------------------------------------------------------ ticking
 
     @Override
@@ -334,6 +545,7 @@ public abstract class HauntEntity extends Monster {
             this.actionTicks = 0;
         }
         this.actionTicks++;
+        this.animateArrival();
         if (this.attackAnim > 0) this.attackAnim--;
         for (int i = 0; i < this.blend.length; i++) {
             this.blendOld[i] = this.blend[i];
@@ -396,6 +608,11 @@ public abstract class HauntEntity extends Monster {
     protected void customServerAiStep() {
         super.customServerAiStep();
         if (this.getAction() != Action.HUNT || !this.isInWater()) this.swimming = false;
+        if (this.isArriving()) {
+            this.tickArrival();
+            return;
+        }
+        if (this.sinceArrival < STEPS_FADE_TICKS) this.sinceArrival++;
         this.life++;
         this.actionTicks++;
         if (this.attackCooldown > 0) this.attackCooldown--;
@@ -471,6 +688,7 @@ public abstract class HauntEntity extends Monster {
     /** Leaves. If somebody is looking, it slips out of view first; otherwise it is simply not there any more. */
     public void vanish() {
         if (this.getAction() == Action.VANISH) return;
+        this.endArrival();
         if (!Sight.observed(this, Sight.ON_SCREEN)) {
             this.discard();
             return;
@@ -523,6 +741,7 @@ public abstract class HauntEntity extends Monster {
 
     /** The night is over. Drops everything and goes. */
     protected void leave() {
+        this.endArrival();
         this.forgetEntry();
         this.getNavigation().stop();
         this.noPhysics = false;
@@ -754,6 +973,7 @@ public abstract class HauntEntity extends Monster {
     private boolean turnUpAt(Vec3 spot) {
         this.moveTo(spot.x, spot.y, spot.z, this.getYRot(), 0);
         this.madeProgress();
+        this.startArrival();
         return true;
     }
 
@@ -877,6 +1097,7 @@ public abstract class HauntEntity extends Monster {
             // The path may be blocked by a fence or a ditch. Nobody has to see how it got past.
             if (this.entryTicks > 200 && !Sight.observed(this, 0.2) && !Sight.spotObserved(this.level(), stand)) {
                 this.moveTo(stand.x, stand.y, stand.z, this.getYRot(), 0);
+                this.sinceArrival = 0;
                 this.entryTicks = 100;
             } else if (this.entryTicks > 700) {
                 this.vanish();
@@ -1087,6 +1308,6 @@ public abstract class HauntEntity extends Monster {
 
     @Override
     protected void playStepSound(BlockPos pos, BlockState state) {
-        this.playSound(ModRegistry.FOOTSTEP.get(), 0.5F, 0.9F + this.random.nextFloat() * 0.2F);
+        this.playSound(ModRegistry.FOOTSTEP.get(), this.stepVolume(0.5F), 0.9F + this.random.nextFloat() * 0.2F);
     }
 }
