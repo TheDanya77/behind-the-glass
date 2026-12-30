@@ -47,6 +47,7 @@ To test without installing: `./gradlew runClient`.
 - **Throw something:** a snowball, an egg or an arrow makes a noise where it lands, and it goes there.
 - **With friends** it goes for whoever is louder. Shout to draw it away from somebody.
 - It taps and clicks while it listens. If it hears nothing for about a minute, it leaves. If it walks into you, it has found you.
+- **After it has killed you** it hears you again as soon as you make a noise. The other monsters leave you alone for the rest of that hunt.
 
 **They arrive, they do not appear.** The Tenant, the Knocker, the Mauler and the Listener dig themselves out of the ground, hands first. The Bent and the Ripper drop from a treetop or the ceiling of a cave, or come out of the ground if there is none. The Snatcher lands on open wings. At a window the face comes up from behind the sill, or down the wall. This can happen in front of your eyes or behind your back. Their first steps are almost silent and get louder. Whatever only watches from far away is simply there when you turn around.
 

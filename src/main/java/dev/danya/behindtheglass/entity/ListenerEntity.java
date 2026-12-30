@@ -100,6 +100,12 @@ public class ListenerEntity extends HauntEntity {
         this.playSound(ModRegistry.LISTENER_HEAR.get(), 1.8F, 0.95F + this.random.nextFloat() * 0.1F);
     }
 
+    /** It cannot know who makes the next noise, so the dead are not spared. But it has to hear them again first. */
+    @Override
+    protected void onPlayerDied(UUID id) {
+        if (id.equals(this.maker)) this.maker = null;
+    }
+
     /** Only somebody it has just heard. */
     @Nullable
     @Override

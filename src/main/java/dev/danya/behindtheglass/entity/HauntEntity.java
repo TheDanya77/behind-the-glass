@@ -410,10 +410,15 @@ public abstract class HauntEntity extends Monster {
 
     private void rememberDead() {
         // After a quick respawn there is already another player object with the same id.
-        if (this.targetPlayer != null && this.targetPlayer.isDeadOrDying()) this.killed.add(this.targetPlayer.getUUID());
+        if (this.targetPlayer != null && this.targetPlayer.isDeadOrDying()) this.onPlayerDied(this.targetPlayer.getUUID());
         for (Player player : this.level().players()) {
-            if (player.isDeadOrDying() && this.distanceTo(player) < this.followRange()) this.killed.add(player.getUUID());
+            if (player.isDeadOrDying() && this.distanceTo(player) < this.followRange()) this.onPlayerDied(player.getUUID());
         }
+    }
+
+    /** Called in every tick until they respawn. */
+    protected void onPlayerDied(UUID id) {
+        this.killed.add(id);
     }
 
     /** Drops everything that was planned for the player it was after before. */
