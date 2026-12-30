@@ -34,7 +34,7 @@ public final class HauntConfig {
             .comment("Something may wake you up at night.")
             .define("sleepScares", true);
     public static final ModConfigSpec.BooleanValue CAMERA_SCARES = B
-            .comment("Client: jumpscares turn your camera towards the monster and shake it.")
+            .comment("Client: jumpscares turn your camera towards the monster, shake it and make everything behind the monster black.")
             .define("cameraScares", true);
 
     public static final ModConfigSpec SPEC = B.build();

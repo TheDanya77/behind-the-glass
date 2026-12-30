@@ -180,7 +180,7 @@ Breaking windows, doors and other blocks also respects the `mobGriefing` gamerul
 `digBlocks = false` stops the Ripper and the Mauler from digging, the Gallows from crushing trees and houses, and the False Friend from felling trees and mining ores (then it only pretends). It never changes blocks in your home or within 6 blocks of it. **It really damages your house.** Broken blocks and the contents of chests drop as items.
 `putOutTorches = false` keeps your torches in caves burning.
 `friendVoices = false` stops the monsters from using the voices of players.
-`cameraScares = false` turns off camera movement in jumpscares.
+`cameraScares = false` turns off camera movement and the black background in jumpscares.
 
 ## Where things are
 

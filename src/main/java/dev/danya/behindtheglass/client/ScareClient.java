@@ -1,6 +1,15 @@
 package dev.danya.behindtheglass.client;
 
+import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.shaders.FogShape;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexSorting;
 import dev.danya.behindtheglass.HauntConfig;
 import dev.danya.behindtheglass.ModRegistry;
 import dev.danya.behindtheglass.entity.GallowsEntity;
@@ -10,6 +19,10 @@ import dev.danya.behindtheglass.net.ScarePayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.FogRenderer;
+import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -17,11 +30,18 @@ import net.minecraft.world.level.material.FogType;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderHandEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
+import org.joml.Matrix4f;
+import org.joml.Matrix4fStack;
+import org.lwjgl.opengl.GL11;
 
-/** Jumpscares without pictures: the camera is turned to the real 3D monster. Also the heartbeat and the fog. */
+/** Jumpscares without pictures: the camera is turned to the real 3D monster and the world behind it goes black. Also the heartbeat and the fog. */
 public final class ScareClient {
     private static final float TREMOR_RANGE = 90;
+    /** In the last ticks of a jumpscare the world comes back. */
+    private static final float FADE_TICKS = 5;
     private static int scareEntity = -1;
     private static int scareTicks;
     private static int scareLength;
@@ -41,6 +61,8 @@ public final class ScareClient {
         bus.addListener(ScareClient::onCamera);
         bus.addListener(ScareClient::onFov);
         bus.addListener(ScareClient::onFog);
+        bus.addListener(ScareClient::onLevelDrawn);
+        bus.addListener(ScareClient::onHand);
     }
 
     public static void scare(ScarePayload payload) {
@@ -100,6 +122,81 @@ public final class ScareClient {
     /** 1 right after the hit, fading to 0. */
     private static float strength(double partialTick) {
         return scareTicks <= 0 || !HauntConfig.CAMERA_SCARES.get() ? 0 : Mth.clamp((scareTicks - (float) partialTick) / scareLength, 0, 1);
+    }
+
+    /** How black the world behind the screaming monster is, 0..1. Black at once, without a warning. */
+    private static float blackness(float partialTick) {
+        return scareTicks <= 0 || !HauntConfig.CAMERA_SCARES.get() ? 0 : Mth.clamp((scareTicks - partialTick) / FADE_TICKS, 0, 1);
+    }
+
+    /** Covers the finished world with black and draws the monster once more on top of it. */
+    private static void onLevelDrawn(RenderLevelStageEvent event) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) return;
+        float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        float black = blackness(partialTick);
+        Minecraft minecraft = Minecraft.getInstance();
+        if (black <= 0 || minecraft.level == null) return;
+        Entity monster = minecraft.level.getEntity(scareEntity);
+        if (monster == null) return;
+
+        cover(black);
+        RenderSystem.depthMask(true);
+        RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
+
+        Matrix4fStack view = RenderSystem.getModelViewStack();
+        view.pushMatrix();
+        view.set(event.getModelViewMatrix());
+        RenderSystem.applyModelViewMatrix();
+        FogRenderer.setupNoFog();
+        Lighting.setupLevel();
+        minecraft.gameRenderer.lightTexture().turnOnLightLayer();
+
+        // Most of them are dark. Without light of its own, it would not be visible in front of black.
+        EntityRenderDispatcher dispatcher = minecraft.getEntityRenderDispatcher();
+        int light = dispatcher.getPackedLightCoords(monster, partialTick);
+        int glow = Math.round(black * 15);
+        light = LightTexture.pack(Math.max(glow, LightTexture.block(light)), Math.max(glow, LightTexture.sky(light)));
+        Vec3 position = monster.getPosition(partialTick).subtract(event.getCamera().getPosition());
+        MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
+        dispatcher.setRenderShadow(false);
+        dispatcher.render(monster, position.x, position.y, position.z, monster.getViewYRot(partialTick), partialTick, new PoseStack(), buffers, light);
+        buffers.endBatch();
+        dispatcher.setRenderShadow(true);
+
+        minecraft.gameRenderer.lightTexture().turnOffLightLayer();
+        view.popMatrix();
+        RenderSystem.applyModelViewMatrix();
+    }
+
+    private static void cover(float alpha) {
+        RenderSystem.backupProjectionMatrix();
+        RenderSystem.setProjectionMatrix(new Matrix4f(), VertexSorting.ORTHOGRAPHIC_Z);
+        Matrix4fStack view = RenderSystem.getModelViewStack();
+        view.pushMatrix();
+        view.identity();
+        RenderSystem.applyModelViewMatrix();
+        RenderSystem.disableDepthTest();
+        RenderSystem.disableCull();
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.setShader(GameRenderer::getPositionColorShader);
+        BufferBuilder quad = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+        quad.addVertex(-1, -1, 0).setColor(0, 0, 0, alpha);
+        quad.addVertex(1, -1, 0).setColor(0, 0, 0, alpha);
+        quad.addVertex(1, 1, 0).setColor(0, 0, 0, alpha);
+        quad.addVertex(-1, 1, 0).setColor(0, 0, 0, alpha);
+        BufferUploader.drawWithShader(quad.buildOrThrow());
+        RenderSystem.disableBlend();
+        RenderSystem.enableCull();
+        RenderSystem.enableDepthTest();
+        view.popMatrix();
+        RenderSystem.applyModelViewMatrix();
+        RenderSystem.restoreProjectionMatrix();
+    }
+
+    /** The hand would be the only other thing left in the black. */
+    private static void onHand(RenderHandEvent event) {
+        if (blackness(event.getPartialTick()) > 0) event.setCanceled(true);
     }
 
     private static void onCamera(ViewportEvent.ComputeCameraAngles event) {

@@ -71,7 +71,7 @@ Paths are relative to `src/main/java/dev/danya/behindtheglass/`.
 | `haunt/EventAttempt` | One try to start an event: who would see it, and the reason for the command if it fails |
 | `util/Sight` | Line of sight that goes through glass |
 | `net/` | `ScarePayload`, `DreadPayload`, `SilencePayload` (server to client) |
-| `client/ScareClient` | Camera grab, shake, FOV, fog, heartbeat |
+| `client/ScareClient` | Camera grab, shake, black background, FOV, fog, heartbeat |
 | `client/SilenceClient` | Fades everything out and blocks new sounds, except the player's own and those of this mod |
 | `client/render/MimicRenderer`, `DisguiseRenderer` | Draws the False Friend: the player outside, the Tenant inside, both while it changes |
 | `client/render/EyeShine` | Glowing eye cubes of a watcher in complete darkness, scaled with distance and FOV. The painted eyes are smaller than a pixel from 20 blocks |
