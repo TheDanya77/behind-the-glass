@@ -142,7 +142,7 @@ final class HouseDebug {
     /** Why there is no scan, or why the scan is old. Null if everything is fine. */
     @Nullable
     private static Component problem(ServerPlayer player, PlayerHaunt haunt) {
-        HomeCandidate home = haunt.home();
+        HomeCandidate home = haunt.homeFor(player);
         if (home == null) {
             HomeCandidate best = haunt.candidates.stream().max(Comparator.comparingDouble(c -> c.score)).orElse(null);
             if (best == null) return text("no_home").withStyle(ChatFormatting.RED);
@@ -214,7 +214,7 @@ final class HouseDebug {
     }
 
     private static Component doorLine(ServerPlayer player, DoorSpot door) {
-        HomeCandidate home = HauntDirector.haunt(player).home();
+        HomeCandidate home = HauntDirector.haunt(player).homeFor(player);
         int uses = home == null ? 0 : home.doorUses.getOrDefault(door.pos(), 0);
         return text("door", door.pos().toShortString(), uses).withStyle(ChatFormatting.BLUE);
     }

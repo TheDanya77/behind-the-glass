@@ -70,6 +70,11 @@ public final class HomeFinder {
         return check(player, haunt, spots);
     }
 
+    /** Somebody else built it, and this player lives there too. */
+    static boolean settle(ServerPlayer player, PlayerHaunt haunt) {
+        return check(player, haunt, List.of()) == HomeLayout.Readiness.READY;
+    }
+
     private static HomeLayout.Readiness check(ServerPlayer player, PlayerHaunt haunt, List<BlockPos> spots) {
         ServerLevel level = player.serverLevel();
         List<BlockPos> seeds = new ArrayList<>();

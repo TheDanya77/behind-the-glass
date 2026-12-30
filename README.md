@@ -160,7 +160,12 @@ Players within 24 blocks of each other hear the same sounds. Only the breathing 
 
 You do not have to do anything. When you stop placing or breaking blocks for 10 seconds, they look at what you built.
 It becomes your home if it has closed walls and a roof, a door to the outside, and a window, a bed or a chest inside.
-If it is not finished, they look again after your next pause. Using a bed in a house you did not build works too, if you have no home yet.
+If it is not finished, they look again after your next pause.
+
+**Friends:** whoever stays in a friend's house for two minutes, or uses a bed there, lives there too. The monsters then come to its windows and door for them as well.
+
+**Several homes:** they use the one you are in, not the oldest one.
+
 Places without a door, such as caves, are still learned slowly from beds, chests and time spent there.
 
 ## Test commands (cheats needed)

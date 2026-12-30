@@ -6,6 +6,7 @@ import dev.danya.behindtheglass.ModRegistry;
 import dev.danya.behindtheglass.item.GlassWardBlock;
 import dev.danya.behindtheglass.net.ScarePayload;
 import dev.danya.behindtheglass.util.Sight;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -541,7 +542,9 @@ public class GallowsEntity extends HauntEntity implements Grip.Holder {
 
     /** Hundreds of blocks at once: only a few of them make noise, fly away or drop. Chests always spill what is inside. */
     private void smash(Set<BlockPos> blocks, int debris) {
+        if (!(this.level() instanceof ServerLevel level)) return;
         blocks.removeIf(pos -> this.wardOver(Vec3.atCenterOf(pos)) != null);
+        List<Spoil> spoils = new ArrayList<>();
         int loud = 0;
         for (BlockPos pos : blocks) {
             if (!this.level().hasChunkAt(pos)) continue;
@@ -555,14 +558,33 @@ public class GallowsEntity extends HauntEntity implements Grip.Holder {
                 chunk.setDeltaMovement(this.random.nextGaussian() * 0.35, 0.4 + this.random.nextDouble() * 0.5, this.random.nextGaussian() * 0.35);
                 continue;
             }
-            boolean drop = this.random.nextInt(4) == 0;
-            if (loud++ < 8) {
-                this.level().destroyBlock(pos, drop, this);
-            } else {
-                if (drop) Block.dropResources(state, this.level(), pos, this.level().getBlockEntity(pos), this, ItemStack.EMPTY);
-                this.level().setBlock(pos, state.getFluidState().createLegacyBlock(), 3);
+            if (this.random.nextInt(4) == 0 && !isWorthless(state)) {
+                for (ItemStack drop : Block.getDrops(state, level, pos, level.getBlockEntity(pos), this, ItemStack.EMPTY)) keep(spoils, pos, drop);
             }
+            if (loud++ < 8) this.level().destroyBlock(pos, false, this);
+            else this.level().setBlock(pos, state.getFluidState().createLegacyBlock(), 3);
         }
+        for (Spoil spoil : spoils) Block.popResource(level, spoil.pos, spoil.stack);
+    }
+
+    /** Earth, leaves and grass. Nobody misses them, and a forest is full of them. */
+    private static boolean isWorthless(BlockState state) {
+        return isNatural(state) || state.is(BlockTags.LEAVES) || state.is(BlockTags.SAPLINGS) || state.is(BlockTags.FLOWERS) || state.canBeReplaced();
+    }
+
+    /** What is left of the blocks, and where the first of them was. */
+    private record Spoil(BlockPos pos, ItemStack stack) {}
+
+    /** Whole stacks. Hundreds of single items on the ground cost the server more than the monster itself. */
+    private static void keep(List<Spoil> spoils, BlockPos pos, ItemStack drop) {
+        for (Spoil spoil : spoils) {
+            if (drop.isEmpty()) return;
+            if (!ItemStack.isSameItemSameComponents(spoil.stack, drop)) continue;
+            int moved = Math.min(drop.getCount(), spoil.stack.getMaxStackSize() - spoil.stack.getCount());
+            spoil.stack.grow(moved);
+            drop.shrink(moved);
+        }
+        if (!drop.isEmpty()) spoils.add(new Spoil(pos, drop));
     }
 
     // ------------------------------------------------------------------ tentacle

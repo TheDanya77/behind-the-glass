@@ -19,6 +19,9 @@ import org.jetbrains.annotations.Nullable;
 
 /** Everything the monsters know about one player. */
 public class PlayerHaunt {
+    /** A finished house counts as so many blocks closer than a corner with some chests. */
+    private static final double NOT_A_HOUSE = 20;
+
     public final List<HomeCandidate> candidates = new ArrayList<>();
     /** Nights spent with a known home. Decides the phase. */
     public int nights;
@@ -32,6 +35,10 @@ public class PlayerHaunt {
     @Nullable public HomeLayout layout;
     /** True when the last scan failed, so {@link #layout} is an older memory of the house. */
     public boolean scanFailed;
+    /** Whose layout that is. Not saved. */
+    @Nullable HomeCandidate scanned;
+    /** How often the player was seen in the house of a friend. Not saved. */
+    public int visits;
     /** Shows the scan to this player, see {@link HouseDebug}. */
     public boolean debug;
     public long nextScan;
@@ -71,12 +78,19 @@ public class PlayerHaunt {
         return this.candidates.stream().filter(HomeCandidate::isHome).max(Comparator.comparingDouble(c -> c.score)).orElse(null);
     }
 
-    /** The home, but only if the player is close to it right now. */
+    /** The home the player is at right now. That can be another one than the oldest and most used. */
     @Nullable
     public HomeCandidate homeNear(ServerPlayer player, double range) {
-        HomeCandidate home = this.home();
-        return home != null && home.dimension.equals(player.level().dimension().location())
-                && home.center.distSqr(player.blockPosition()) < range * range ? home : null;
+        return this.candidates.stream()
+                .filter(c -> c.isHome() && c.dimension.equals(player.level().dimension().location()) && c.center.closerThan(player.blockPosition(), range))
+                .min(Comparator.comparingDouble(c -> Math.sqrt(c.center.distSqr(player.blockPosition())) + (c.house ? 0 : NOT_A_HOUSE))).orElse(null);
+    }
+
+    /** For showing it: the home the player is at, otherwise the most used one. */
+    @Nullable
+    public HomeCandidate homeFor(ServerPlayer player) {
+        HomeCandidate near = this.homeNear(player, 64);
+        return near != null ? near : this.home();
     }
 
     @Nullable

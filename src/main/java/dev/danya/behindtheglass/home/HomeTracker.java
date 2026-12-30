@@ -18,6 +18,9 @@ import net.neoforged.neoforge.event.level.BlockEvent;
 
 /** Learns where the player lives by watching what they use and where they spend time. */
 public final class HomeTracker {
+    /** Two minutes, at one look every five seconds. */
+    private static final int VISITS = 24;
+
     public static void register(IEventBus bus) {
         bus.addListener(HomeTracker::onUseBlock);
         bus.addListener(HomeTracker::onPlace);
@@ -58,7 +61,7 @@ public final class HomeTracker {
         if (bed) {
             home.hasBed = true;
             // Moving into a house somebody else built, for example in a village or with friends.
-            if (haunt.home() == null || !haunt.home().house) HomeFinder.touched(player, haunt, pos);
+            if (!home.house) HomeFinder.touched(player, haunt, pos);
             haunt.learnBedtime(player.level().getDayTime() % 24000L);
         }
         HauntData.get(player.server).setDirty();
@@ -68,14 +71,29 @@ public final class HomeTracker {
     public static void sample(ServerPlayer player, PlayerHaunt haunt) {
         BlockPos pos = player.blockPosition();
         if (HomeScanner.seesSky(player.level(), pos)) return;
+        visit(player, haunt, pos);
         HomeCandidate home = haunt.candidateAt(player, pos, false);
         if (home == null) return;
         // Once the house is known, a tree in the garden is not a new home.
-        boolean inHouse = home == haunt.home() && haunt.layout != null && haunt.layout.contains(pos);
+        boolean inHouse = haunt.layout != null && haunt.layout.contains(pos);
         if (home.house && !inHouse) return;
         home.score = Math.min(home.score + 0.25F, 2000);
         home.lastInside = pos.immutable();
         HauntData.get(player.server).setDirty();
+    }
+
+    /** Whoever stays in the house of a friend for a while lives there too, so the monsters come to its door for them as well. */
+    private static void visit(ServerPlayer player, PlayerHaunt haunt, BlockPos pos) {
+        HomeCandidate own = haunt.candidateAt(player, pos, false);
+        PlayerHaunt host = own != null && own.house ? null : HauntData.get(player.server).hostAt(haunt, player.level().dimension().location(), pos);
+        if (host == null) {
+            haunt.visits = 0;
+            return;
+        }
+        if (++haunt.visits < VISITS) return;
+        haunt.visits = 0;
+        boolean homeless = haunt.home() == null;
+        if (HomeFinder.settle(player, haunt) && homeless) haunt.nights = Math.max(haunt.nights, host.nights);
     }
 
     private HomeTracker() {}

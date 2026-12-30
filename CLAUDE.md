@@ -136,6 +136,8 @@ The author wants a new `mod_version` in `gradle.properties` with **every** chang
 - **Only `voice/VoicePlugin` may import `de.maxhenkel.voicechat`.** Any other class would crash the game when the voice chat is missing.
 - **The loudness of a player is only measured near a Listener** (`VoiceMemory.mayMeasure()`), after the notice, never in groups or for whispering, and never kept. Recording also needs a second player online. If this changes, change the notice in both languages and the README.
 - **The closed mine** has no terrain adaptation and generates after the caves. `start_jigsaw_name` makes the map point at the entrance. The Listener comes there by `StoryPlaces.tickMine()`, not by the phases.
+- **The Gallows drops merged stacks, and no earth, leaves or grass** (`GallowsEntity.smash`). With 1500 separate item entities, a tick took 13 to 19 ms after a hunt instead of 6.
+- **`PlayerHaunt.home()` is only for the phase.** Everything that happens at a place uses `homeNear()`: the house the player is in. `layout` belongs to `scanned` and is thrown away when that changes.
 - **`/behindtheglass voice` is for everybody**, so every other subcommand needs `cheat(...)`.
 - **The scan is limited** to 6000 cells and runs every 30 seconds per player near home. Do not run it every tick.
 

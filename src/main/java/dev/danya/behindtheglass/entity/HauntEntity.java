@@ -1340,8 +1340,10 @@ public abstract class HauntEntity extends Monster {
         Vec3 flat = this.openDoorsTowards(target.position());
         if (flat == Vec3.ZERO) return;
         if (this.distanceTo(target) < 3.5 && this.mayBreakGlass()) {
+            // Only glass in front of the player, not the window behind them.
+            double reach = Math.min(0.9, target.position().subtract(this.position()).horizontalDistance());
             for (int y = 0; y <= 1; y++) {
-                BlockPos ahead = BlockPos.containing(this.position().add(flat.scale(0.9)).add(0, y + 0.2, 0));
+                BlockPos ahead = BlockPos.containing(this.position().add(flat.scale(reach)).add(0, y + 0.2, 0));
                 if (isBreakableGlass(this.level().getBlockState(ahead))) this.level().destroyBlock(ahead, false, this);
             }
         }

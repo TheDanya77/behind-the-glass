@@ -157,6 +157,8 @@ public final class HauntDirector {
         HomeLayout.Readiness checked = HomeFinder.tick(player, haunt);
         if (checked != null && haunt.debug) HouseDebug.checked(player, checked);
         countNights(player, haunt, level);
+        // Moved to another house: do not wait for the next look at it.
+        if (ticks % 40 == 0 && haunt.homeNear(player, 64) instanceof HomeCandidate near && near != haunt.scanned) haunt.nextScan = now;
         if (now >= haunt.nextScan) {
             haunt.nextScan = now + 600;
             rescan(player, haunt);
@@ -231,6 +233,8 @@ public final class HauntDirector {
             if (haunt.home() == null) haunt.layout = null;
             return;
         }
+        if (home != haunt.scanned) haunt.layout = null;
+        haunt.scanned = home;
         HomeLayout layout = home.lastInside == null ? null : HomeScanner.scan(player.serverLevel(), home.lastInside);
         if (layout == null) layout = HomeScanner.scan(player.serverLevel(), home.center.above());
         haunt.scanFailed = layout == null;
@@ -305,7 +309,9 @@ public final class HauntDirector {
         }
         if (phase >= 3) {
             int hunt = phase == 4 ? 9 : 2;
-            weights.put(HauntEvent.HUNT_TENANT, hunt);
+            // The two that need a house. Nobody else comes to the window or the door.
+            int house = phase == 4 ? 15 : 4;
+            weights.put(HauntEvent.HUNT_TENANT, inside ? house : hunt);
             weights.put(HauntEvent.HUNT_BENT, hunt);
             weights.put(HauntEvent.HUNT_RIPPER, phase == 4 ? 7 : 1);
             weights.put(HauntEvent.HUNT_SNATCHER, phase == 4 ? 7 : 1);
@@ -314,7 +320,7 @@ public final class HauntDirector {
             weights.put(HauntEvent.HUNT_LISTENER, inCave(player, haunt) ? hunt + 5 : phase == 4 ? 7 : 1);
             // Rare. It flattens whatever it walks over.
             if (phase == 4) weights.put(HauntEvent.HUNT_GALLOWS, 2);
-            if (inside) weights.put(HauntEvent.HUNT_KNOCKER, hunt);
+            if (inside) weights.put(HauntEvent.HUNT_KNOCKER, house);
         }
         weights.remove(haunt.lastEvent);
         int total = weights.values().stream().mapToInt(Integer::intValue).sum();
@@ -696,7 +702,7 @@ public final class HauntDirector {
     }
 
     private static boolean knock(EventAttempt attempt, ServerPlayer player, PlayerHaunt haunt, @Nullable HomeLayout layout, boolean breakIn) {
-        HomeCandidate home = haunt.home();
+        HomeCandidate home = haunt.homeNear(player, 64);
         if (layout == null || home == null) return noLayout(attempt, player);
         if (!layout.contains(player.blockPosition())) return attempt.fail("not_inside");
         ServerLevel level = player.serverLevel();

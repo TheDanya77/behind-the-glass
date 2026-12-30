@@ -115,7 +115,7 @@ public final class HauntCommands {
     /** Shows what they know: windows glow with flames, doors with blue flames. */
     private static int home(CommandSourceStack source, ServerPlayer player) {
         PlayerHaunt haunt = HauntDirector.haunt(player);
-        HomeCandidate home = haunt.home();
+        HomeCandidate home = haunt.homeFor(player);
         if (home == null) {
             source.sendSuccess(() -> Component.translatable("commands.behindtheglass.home.unknown"), false);
             return 0;
