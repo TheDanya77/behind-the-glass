@@ -9,6 +9,7 @@ import dev.danya.behindtheglass.home.HomeCandidate;
 import dev.danya.behindtheglass.home.HomeLayout;
 import dev.danya.behindtheglass.home.WindowSpot;
 import dev.danya.behindtheglass.voice.VoiceMemory;
+import dev.danya.behindtheglass.util.CaveSpots;
 import java.util.List;
 import java.util.Locale;
 import net.minecraft.commands.CommandSourceStack;
@@ -86,7 +87,7 @@ public final class HauntCommands {
         if (type.isDangerous()) {
             // It did appear, but these two make it look as if nothing happened.
             if (player.isCreative() || player.isSpectator()) source.sendSuccess(() -> Component.translatable("commands.behindtheglass.event.note.mode", player.getScoreboardName()), false);
-            if (player.level().isDay()) source.sendSuccess(() -> Component.translatable("commands.behindtheglass.event.note.day"), false);
+            if (player.level().isDay() && !CaveSpots.isDeep(player.level(), player.blockPosition())) source.sendSuccess(() -> Component.translatable("commands.behindtheglass.event.note.day"), false);
         }
         return 1;
     }

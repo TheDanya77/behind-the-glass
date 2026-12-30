@@ -388,8 +388,9 @@ public abstract class HauntEntity extends Monster {
         this.life++;
         this.actionTicks++;
         if (this.attackCooldown > 0) this.attackCooldown--;
+        // Deep in a cave there is no morning. It leaves when it follows somebody up to the daylight.
         if (this.level().isDay() && !this.level().dimensionType().hasFixedTime() && this.victimId != null
-                && this.life > 60 && this.mayLeave()) {
+                && this.life > 60 && this.mayLeave() && !CaveSpots.isDeep(this.level(), this.blockPosition())) {
             this.leave();
         }
         this.updateTarget();
